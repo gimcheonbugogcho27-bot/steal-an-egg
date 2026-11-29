@@ -1,0 +1,316 @@
+// ===== UI · 사운드 · 상점 · 인덱스 =====
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const UI = G.ui = {};
+  let S;
+
+  // ---------- 사운드 (WebAudio 합성) ----------
+  let ac = null, muted = G.ls.get('egg_mute') === '1';
+  G.sfx = (k) => {
+    if (muted) return;
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const N = ac.currentTime;
+    const tone = (f, d, type = 'sine', v = 0.15, f2, delay = 0) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, N + delay); if (f2) o.frequency.exponentialRampToValueAtTime(f2, N + delay + d);
+      g.gain.setValueAtTime(v, N + delay); g.gain.exponentialRampToValueAtTime(0.001, N + delay + d);
+      o.connect(g).connect(ac.destination); o.start(N + delay); o.stop(N + delay + d + 0.02);
+    };
+    const noise = (d, v = 0.2, lp = 800) => {
+      const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = v;
+      s.buffer = b; s.connect(f).connect(g).connect(ac.destination); s.start();
+    };
+    ({
+      jump: () => tone(320, 0.15, 'square', 0.05, 640),
+      grab: () => { tone(500, 0.08, 'triangle', 0.12, 900); tone(900, 0.12, 'triangle', 0.1, 1400, 0.08); },
+      deposit: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.1, null, i * 0.07)),
+      coin: () => { tone(988, 0.08, 'square', 0.06); tone(1319, 0.2, 'square', 0.06, null, 0.08); },
+      buy: () => [660, 880, 1320].forEach((f, i) => tone(f, 0.12, 'sine', 0.12, null, i * 0.06)),
+      hit: () => { noise(0.25, 0.35, 600); tone(200, 0.25, 'sawtooth', 0.1, 60); },
+      hatch: () => { noise(0.15, 0.2, 3000); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, 'sine', 0.1, null, 0.1 + i * 0.08)); },
+      discover: () => [523, 659, 784, 1046, 1319, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, null, i * 0.09)),
+      alarm: () => { for (let i = 0; i < 3; i++) tone(880, 0.12, 'square', 0.06, 660, i * 0.18); },
+      lock: () => { tone(300, 0.3, 'sawtooth', 0.06, 1200); tone(1200, 0.2, 'sine', 0.08, null, 0.25); },
+      zone: () => tone(440, 0.4, 'sine', 0.06, 880),
+      fuse: () => { tone(200, 2.4, 'sawtooth', 0.05, 1600); noise(2.4, 0.06, 2000); },
+      thunder: () => noise(1.2, 0.35, 300),
+      roar: () => { noise(1.1, 0.5, 400); tone(90, 1.0, 'sawtooth', 0.14, 45); tone(140, 0.8, 'square', 0.06, 70, 0.1); },
+      no: () => tone(220, 0.2, 'square', 0.06, 160)
+    }[k] || (() => { }))();
+  };
+
+  // ---------- 펫 썸네일 렌더러 ----------
+  let thumbR, thumbS, thumbC; const thumbCache = {};
+  function petThumb(z, r) {
+    const k = z + '-' + r; if (thumbCache[k]) return thumbCache[k];
+    try {
+      if (!thumbR) {
+        thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        thumbR.setSize(160, 160); thumbR.outputColorSpace = THREE.SRGBColorSpace; thumbR.toneMapping = THREE.ACESFilmicToneMapping;
+        thumbS = new THREE.Scene(); thumbS.add(new THREE.HemisphereLight(0xffffff, 0x666688, 1.6));
+        const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(3, 5, 6); thumbS.add(d);
+        thumbC = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+      }
+      const pet = G.M.makePet(z, r); pet.rotation.y = 0.6; thumbS.add(pet);
+      const s = 0.62 + r * 0.07; thumbC.position.set(0, 2.2 * s + 0.6, 7.5 * s + 2); thumbC.lookAt(0, 1.1 * s + 0.2, 0);
+      thumbR.render(thumbS, thumbC);
+      thumbCache[k] = thumbR.domElement.toDataURL('image/png');
+      thumbS.remove(pet);
+    } catch (e) { thumbCache[k] = ''; }
+    return thumbCache[k];
+  }
+  UI.petThumb = petThumb;
+
+  // ---------- 기본 HUD ----------
+  UI.init = () => {
+    S = G.S();
+    $('#hud').classList.remove('hide'); $('#ctrl').classList.remove('hide'); $('#side').classList.remove('hide');
+    $('#btnShop').onclick = () => UI.openShop('trait');
+    $('#btnIndex').onclick = () => UI.openIndex(Math.max(0, G.P.zone));
+    $('#btnBase').onclick = () => UI.openBase();
+    $('#btnRank').onclick = () => UI.openRank();
+    $('#btnSet').onclick = () => UI.openSettings();
+    const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
+    press($('#btnJump'), () => G.jump());
+    press($('#btnAct'), () => G.action());
+    press($('#btnLock'), () => G.lockBase());
+    $('#modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') UI.close(); });
+    // 지역 트랙
+    $('#track').innerHTML = G.ZONES.map((z, i) => `<i style="background:${z.ac}" title="${esc(z.n)}"></i>`).join('') + '<b id="trackMe"></b>';
+    UI.zone(-1);
+  };
+  let lastFrame = 0;
+  UI.frame = (inc) => {
+    const now = performance.now(); if (now - lastFrame < 120) return; lastFrame = now;
+    S = G.S();
+    $('#money').textContent = '$' + G.fmt(S.money);
+    $('#inc').textContent = '+$' + G.fmt(inc) + '/s';
+    $('#spd').textContent = G.fmt(S.speed) + ' (' + G.moveSpeed().toFixed(0) + 'm/s)';
+    const P = G.P, pct = Math.max(0, Math.min(1, P.z / (G.ZONES.length * G.ZONE_LEN)));
+    $('#trackMe').style.left = (pct * 100) + '%';
+    const c = P.ctx, act = $('#btnAct');
+    if (c) { act.classList.remove('off'); act.querySelector('span').textContent = c.label; } else act.classList.add('off');
+    const d = Date.now(), lk = $('#btnLock');
+    if (d < S.lockUntil) { lk.className = 'on'; lk.querySelector('span').textContent = '잠금 ' + Math.ceil((S.lockUntil - d) / 1000) + 's'; }
+    else if (d < S.lockReady) { lk.className = 'cd'; lk.querySelector('span').textContent = '대기 ' + Math.ceil((S.lockReady - d) / 1000) + 's'; }
+    else { lk.className = ''; lk.querySelector('span').textContent = '기지 잠금'; }
+    const B = G.Boss.active, bb = $('#bossBar');
+    if (B && (B.state === 'chase' || B.state === 'roar')) {
+      const d = Math.hypot(P.x - B.x, P.z - B.zz);
+      bb.classList.remove('hide'); bb.style.setProperty('--c', B.def.e);
+      bb.innerHTML = `<b>보스 ${esc(B.def.n)}</b> 추격 중 · ${Math.round(d)}m<div class="g"><div style="width:${Math.max(4, Math.min(100, 100 - d * 2))}%"></div></div><small>보스 ${Math.round(B.spd)} vs 나 ${G.moveSpeed().toFixed(0)}</small>`;
+    } else bb.classList.add('hide');
+    if (G.ui.liveRefresh) G.ui.liveRefresh();
+  };
+  UI.shake = d => { G.shakeT = Math.max(G.shakeT || 0, d); };
+  UI.zone = (zi) => {
+    const el = $('#zoneName');
+    if (zi < 0) { el.textContent = '로비'; el.style.color = '#fff'; return; }
+    const Z = G.ZONES[zi]; el.textContent = `${zi + 1}. ${Z.n}`; el.style.color = Z.ac;
+    const rec = G.recSpeed(zi), low = G.S().speed < rec;
+    const bn = $('#banner'); bn.innerHTML = `<small>지역 ${zi + 1} / ${G.ZONES.length}</small>${esc(Z.n)}<small class="${low ? 'warn' : 'okk'}">보스 ${esc(G.BOSSES[zi].n)} · 권장 속도 ${G.fmt(rec)}${low ? ' (부족해요!)' : ''}</small>`; bn.style.setProperty('--c', Z.ac);
+    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+  };
+  UI.carry = (it) => {
+    const el = $('#carry');
+    if (!it) { el.classList.add('hide'); return; }
+    const R = G.RAR[it.r];
+    el.innerHTML = `<b style="color:${R.c}">${esc(G.itemName(it))}</b> 운반 중 · 내 기지로! <small>속도 ×${R.pen}</small>`;
+    el.classList.remove('hide');
+  };
+  UI.toast = (msg, c = '#fff') => {
+    const d = document.createElement('div'); d.className = 'toast'; d.style.setProperty('--c', c); d.textContent = msg;
+    $('#toasts').prepend(d); setTimeout(() => d.classList.add('out'), 2800); setTimeout(() => d.remove(), 3300);
+    const all = $('#toasts').children; if (all.length > 4) all[all.length - 1].remove();
+  };
+  const once = {}; UI.toastOnce = (k, m, c) => { if (once[k] && performance.now() - once[k] < 3000) return; once[k] = performance.now(); UI.toast(m, c); };
+  UI.float = (txt, c) => { const d = document.createElement('div'); d.className = 'float'; d.style.color = c; d.textContent = txt; d.style.left = (45 + Math.random() * 10) + '%'; $('#floats').appendChild(d); setTimeout(() => d.remove(), 1100); };
+  const popQ = []; let popOn = false;
+  UI.popup = (title, html, c, it) => { popQ.push({ title, html, c, it }); if (!popOn) nextPop(); };
+  function nextPop() {
+    const p = popQ.shift(); if (!p) { popOn = false; return; } popOn = true;
+    const el = $('#popup');
+    const img = p.it ? petThumb(p.it.z, p.it.r) : '';
+    el.innerHTML = `${img ? `<img src="${img}" alt="">` : ''}<h3 style="color:${p.c}">${esc(p.title)}</h3><p>${p.html}</p>`;
+    el.style.setProperty('--c', p.c); el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    setTimeout(() => { el.classList.remove('show'); setTimeout(nextPop, 350); }, 3200);
+  }
+
+  // ---------- 모달 ----------
+  function open(title, html, cls = '') {
+    $('#modal').className = 'modal ' + cls;
+    $('#modal').innerHTML = `<header><h2>${title}</h2><button class="x" aria-label="닫기">✕</button></header><div class="body">${html}</div>`;
+    $('#modal .x').onclick = UI.close;
+    $('#modalBg').classList.add('show');
+  }
+  UI.close = () => { $('#modalBg').classList.remove('show'); UI.liveRefresh = null; };
+  const body = () => $('#modal .body');
+  const money = () => `<div class="wallet">보유 <b>$${G.fmt(G.S().money)}</b></div>`;
+  const traitChip = t => { const T = G.TRAITS[t]; const bg = T.c === 'rainbow' ? 'linear-gradient(90deg,#ff5a5a,#ffd84a,#5aff9a,#5ac8ff,#b45aff)' : T.c; return `<span class="chip" style="background:${bg}">${esc(T.n)} ×${T.m}</span>`; };
+
+  // 상점
+  UI.openShop = (tab = 'trait') => {
+    open('상점', '', 'shop');
+    const render = () => {
+      S = G.S();
+      let h = `<div class="tabs"><button data-t="trait" class="${tab === 'trait' ? 'on' : ''}">특성 (알에 바르기)</button><button data-t="trail" class="${tab === 'trail' ? 'on' : ''}">트레일</button></div>${money()}`;
+      if (tab === 'trait') {
+        h += `<p class="hint">구매한 특성은 <b>기지 관리</b>에서 알이나 펫에 바를 수 있어요. 한 마리에 최대 3개, 효과는 곱해져요.</p><div class="grid">`;
+        G.TRAITS.forEach((T, i) => {
+          const bg = T.c === 'rainbow' ? 'linear-gradient(135deg,#ff5a5a,#ffd84a,#5aff9a,#5ac8ff,#b45aff)' : `radial-gradient(circle at 35% 30%,#fff8,${T.c} 45%,#0004)`;
+          h += `<div class="card"><div class="orb" style="background:${bg}"></div><b>${esc(T.n)}</b><small>수익 ×${T.m}</small><small>보유 ${S.inv[i]}개</small><button class="buy" data-i="${i}" ${S.money < T.cost ? 'disabled' : ''}>$${G.fmt(T.cost)}</button></div>`;
+        });
+      } else {
+        h += `<p class="hint">트레일은 달릴 때 뒤에 남는 빛이에요. 이동 속도 보너스도 있어요.</p><div class="grid">`;
+        G.TRAILS.forEach((T, i) => {
+          const own = S.trails[i], eq = S.trail === i;
+          const bg = T.c === 'rainbow' ? 'linear-gradient(90deg,#ff5a5a,#ffd84a,#5aff9a,#5ac8ff,#b45aff)' : `linear-gradient(90deg,transparent,${T.c})`;
+          h += `<div class="card ${eq ? 'eq' : ''}"><div class="streak" style="background:${bg}"></div><b>${esc(T.n)}</b><small>속도 +${Math.round(T.b * 100)}%</small><button class="buy" data-i="${i}" ${!own && S.money < T.cost ? 'disabled' : ''}>${own ? (eq ? '장착 해제' : '장착') : '$' + G.fmt(T.cost)}</button></div>`;
+        });
+      }
+      body().innerHTML = h + '</div>';
+      body().querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+      body().querySelectorAll('.buy').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i;
+        const ok = tab === 'trait' ? G.buyTrait(i) : G.buyTrail(i);
+        if (!ok) { G.sfx('no'); UI.toast('돈이 부족해요', '#ff5a6a'); }
+        else UI.toast(tab === 'trait' ? `${G.TRAITS[i].n} 특성 구매!` : `${G.TRAILS[i].n} 트레일`, '#7dffb0');
+        render();
+      });
+    };
+    render();
+  };
+
+  // 인덱스
+  UI.openIndex = (zi = 0) => {
+    open('인덱스 · 지역별 펫 도감', '', 'index');
+    const render = () => {
+      S = G.S();
+      const total = G.ZONES.length * 8, got = Object.keys(S.found).length;
+      let h = `<div class="prog"><div style="width:${got / total * 100}%"></div><span>${got} / ${total} 발견</span></div>`;
+      h += `<div class="ztabs">${G.ZONES.map((Z, i) => { const n = Z.pets.filter((_, r) => S.found[i + '-' + r]).length; return `<button data-z="${i}" class="${i === zi ? 'on' : ''}" style="--c:${Z.ac}">${esc(Z.n)}<small>${n}/8</small></button>`; }).join('')}</div>`;
+      h += `<p class="hint">새로운 펫을 처음 얻으면 <b>속도</b>와 <b>돈</b>을 받아요. 알을 기지에 두면 부화해요.</p><div class="pets">`;
+      G.ZONES[zi].pets.forEach((name, r) => {
+        const f = S.found[zi + '-' + r], R = G.RAR[r];
+        h += `<div class="pet ${f ? '' : 'lock'}" style="--c:${R.c}"><div class="pic"><img src="${petThumb(zi, r)}" alt=""></div><b>${f ? esc(name) : '???'}</b><small style="color:${R.c}">${R.n}</small><small>${f ? '$' + G.fmt(G.incomeOf({ z: zi, r, h: true })) + '/s' : `보상 속도+${R.spd}`}</small></div>`;
+      });
+      body().innerHTML = h + '</div>';
+      body().querySelectorAll('.ztabs button').forEach(b => b.onclick = () => { zi = +b.dataset.z; render(); });
+      const on = body().querySelector('.ztabs .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    };
+    render();
+  };
+
+  // 기지 관리
+  const itemRow = (it, k, extra) => {
+    const R = G.RAR[it.r], now = Date.now();
+    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, (now - it.t) / (R.hatch * 10))}%"></div><span>부화 ${Math.max(0, Math.ceil((it.t + R.hatch * 1000 - now) / 1000))}초</span></div>`;
+    const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<div class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></div>`;
+    return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · $${G.fmt(G.incomeOf(it))}/s</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
+  };
+  UI.openBase = () => {
+    open('기지 관리', '', 'base');
+    let sel = -1;
+    const render = () => {
+      S = G.S();
+      let h = `${money()}<p class="hint">알·펫을 눌러 특성을 발라 보세요. 특성은 상점에서 사요.</p>`;
+      S.slots.forEach((it, k) => { h += it ? `<div class="sel ${sel === k ? 'on' : ''}" data-k="${k}">${itemRow(it, k)}</div>` : `<div class="row empty">빈 자리 ${k + 1}</div>`; });
+      if (sel >= 0 && S.slots[sel]) {
+        h += `<div class="traitpick"><h4>${esc(G.itemName(S.slots[sel]))}에 바를 특성</h4><div class="grid">`;
+        G.TRAITS.forEach((T, i) => { h += `<button class="tp" data-i="${i}" ${S.inv[i] <= 0 ? 'disabled' : ''}>${traitChip(i)}<small>보유 ${S.inv[i]}</small></button>`; });
+        h += `</div><button class="ghost" id="goShop">특성 사러 가기</button></div>`;
+      }
+      body().innerHTML = h;
+      body().querySelectorAll('.sel').forEach(d => d.onclick = () => { sel = +d.dataset.k; render(); body().querySelector('.traitpick')?.scrollIntoView({ block: 'nearest' }); });
+      body().querySelectorAll('.tp').forEach(b => b.onclick = () => { const e = G.applyTrait(sel, +b.dataset.i); UI.toast(e || '특성을 발랐어요!', e ? '#ffb020' : '#7dffb0'); render(); });
+      const gs = body().querySelector('#goShop'); if (gs) gs.onclick = () => UI.openShop('trait');
+    };
+    render();
+  };
+
+  // 판매
+  UI.openSell = () => {
+    open('판매소', '', 'sell');
+    const render = () => {
+      S = G.S();
+      let h = `${money()}<p class="hint">판매하면 기지 자리가 비어요. 펫은 알보다 2배 비싸요.</p>`;
+      const any = S.slots.some(Boolean);
+      if (!any) h += '<div class="row empty">기지에 팔 것이 없어요. 알을 훔쳐 오세요!</div>';
+      S.slots.forEach((it, k) => { if (it) h += itemRow(it, k, `<button class="buy" data-k="${k}">$${G.fmt(G.sellOf(it))}</button>`); });
+      if (any) h += `<button class="ghost" id="sellLow">일반·드문 전부 판매</button>`;
+      body().innerHTML = h;
+      body().querySelectorAll('.buy').forEach(b => b.onclick = () => { const v = G.sellSlot(+b.dataset.k); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); });
+      const sl = body().querySelector('#sellLow');
+      if (sl) sl.onclick = () => { let v = 0; S.slots.forEach((it, k) => { if (it && it.r <= 1) v += G.sellSlot(k); }); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); };
+    };
+    render();
+  };
+
+  // 퓨즈
+  UI.openFuse = () => {
+    open('퓨즈 머신', '', 'fuse');
+    let pick = [], busy = false;
+    const render = () => {
+      S = G.S();
+      const r0 = pick.length ? S.slots[pick[0]].r : -1;
+      let h = `<p class="hint">같은 등급 3개를 넣으면 <b>한 단계 높은 등급의 알</b>이 나와요. 지역은 가장 높은 것, 특성은 최대 3개까지 이어져요.</p>`;
+      h += `<div class="fslots">${[0, 1, 2].map(i => { const it = pick[i] !== undefined ? S.slots[pick[i]] : null; return `<div class="fs" style="--c:${it ? G.RAR[it.r].c : '#556'}">${it ? esc(G.itemName(it)) : '+'}</div>`; }).join('')}<div class="arrow">→</div><div class="fs out" style="--c:${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].c : '#556'}">${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].n + ' 알' : '?'}</div></div>`;
+      h += `<button class="big" id="doFuse" ${pick.length === 3 && !busy ? '' : 'disabled'}>${busy ? '퓨즈 중…' : '퓨즈!'}</button>`;
+      S.slots.forEach((it, k) => {
+        if (!it) return;
+        const ok = it.r < 7 && (r0 < 0 || it.r === r0);
+        h += `<div class="sel ${pick.includes(k) ? 'on' : ''} ${ok ? '' : 'dim'}" data-k="${k}">${itemRow(it, k)}</div>`;
+      });
+      body().innerHTML = h;
+      body().querySelectorAll('.sel').forEach(d => d.onclick = () => {
+        if (busy) return;
+        const k = +d.dataset.k, it = S.slots[k];
+        if (pick.includes(k)) pick = pick.filter(q => q !== k);
+        else if (pick.length < 3 && it.r < 7 && (r0 < 0 || it.r === r0)) pick.push(k);
+        render();
+      });
+      body().querySelector('#doFuse').onclick = async () => {
+        busy = true; render();
+        const it = await G.fuse(pick);
+        busy = false; pick = [];
+        if (it) UI.popup('퓨즈 성공!', `${esc(G.itemName(it))}이(가) 기지에 들어갔어요`, G.RAR[it.r].c);
+        if ($('#modalBg').classList.contains('show') && $('#modal').classList.contains('fuse')) render();
+      };
+    };
+    render();
+  };
+
+  // 랭킹
+  UI.openRank = async () => {
+    open('랭킹', '<p class="hint">불러오는 중…</p>', 'rank');
+    G.cloud.save();
+    const rows = await G.cloud.top();
+    if (!$('#modal').classList.contains('rank')) return;
+    const me = G.S();
+    body().innerHTML = rows.length ? `<ol class="rank">${rows.map((r, i) => `<li class="${r.nickname === me.name ? 'me' : ''}"><span class="n">${i + 1}</span><b>${esc(r.nickname)}</b><small>도감 ${r.discovered}</small><em>$${G.fmt(r.income)}/s</em></li>`).join('')}</ol>` : '<p class="hint">랭킹 서버에 연결할 수 없어요. 게임 진행은 이 기기에 저장돼요.</p>';
+    W_draw(rows);
+  };
+  function W_draw(rows) { if (rows.length && G.W.drawBoard) G.W.drawBoard(rows); }
+
+  // 설정
+  UI.openSettings = () => {
+    S = G.S();
+    open('설정', `
+      <label class="f">닉네임<input id="nick" maxlength="16" value="${esc(S.name)}"></label>
+      <div class="f">그래픽 <div class="seg">${['low', 'mid', 'high'].map(q => `<button data-q="${q}" class="${G.quality === q ? 'on' : ''}">${{ low: '낮음', mid: '보통', high: '높음' }[q]}</button>`).join('')}</div></div>
+      <div class="f">소리 <div class="seg"><button id="snd" class="${muted ? '' : 'on'}">${muted ? '꺼짐' : '켜짐'}</button></div></div>
+      <div class="f">이어하기 코드 <code>${esc(S.id)}</code><small>다른 기기에서 이 코드를 넣으면 이어서 할 수 있어요</small></div>
+      <label class="f">코드로 불러오기<input id="code" placeholder="코드 붙여넣기"></label><button class="ghost" id="loadCode">불러오기</button>
+      <p class="hint">조작: WASD/방향키 이동 · 스페이스 점프 · E 행동 · Q 잠금 · 마우스 드래그 시점 · 휠 확대<br>태블릿: 왼쪽 화면 드래그 이동 · 오른쪽 드래그 시점 · 두 손가락 확대</p>
+      <button class="danger" id="reset">처음부터 다시 하기</button>`, 'set');
+    $('#nick').onchange = e => { S.name = e.target.value.trim().slice(0, 16) || S.name; G.saveNow(); UI.toast('닉네임 변경!', '#7dffb0'); };
+    body().querySelectorAll('[data-q]').forEach(b => b.onclick = () => { G.ls.set('egg_q', b.dataset.q); G.saveNow(); location.reload(); });
+    $('#snd').onclick = () => { muted = !muted; G.ls.set('egg_mute', muted ? '1' : '0'); UI.openSettings(); };
+    $('#loadCode').onclick = async () => { const ok = await G.importCode($('#code').value); if (!ok) UI.toast('코드를 찾을 수 없어요', '#ff5a6a'); };
+    let armed = false;
+    $('#reset').onclick = e => { if (!armed) { armed = true; e.target.textContent = '정말요? 한 번 더 누르면 초기화'; return; } G.resetSave(); };
+  };
+})();

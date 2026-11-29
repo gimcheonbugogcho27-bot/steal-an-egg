@@ -1,0 +1,9 @@
+{
+  "name": "steal-an-egg",
+  "version": "1.0.0",
+  "description": "알을 훔쳐라 — 3D 웹 게임 (three.js + Supabase)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

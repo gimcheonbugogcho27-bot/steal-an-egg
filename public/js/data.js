@@ -1,0 +1,152 @@
+// ===== 게임 데이터 =====
+window.G = window.G || {};
+
+G.SUPA = window.SUPA_CONFIG || {
+  url: 'https://rmzgmnhefhtseuxpwgdr.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJtemdtbmhlZmh0c2V1eHB3Z2RyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5Njk0MDEsImV4cCI6MjExMTU0NTQwMX0.oX_bfjooatGfgvZhdxMfumaIEntb8mu1oUWtTKb7Okc'
+};
+
+// 알 등급 (8단계)
+G.RAR = [
+  { n: '일반',   c: '#c9d1d9', inc: 2,      hatch: 10,   w: 60,   pen: 0.95, spd: 1 },
+  { n: '드문',   c: '#4ade80', inc: 6,      hatch: 20,   w: 25,   pen: 0.92, spd: 2 },
+  { n: '레어',   c: '#38bdf8', inc: 20,     hatch: 40,   w: 10,   pen: 0.88, spd: 4 },
+  { n: '전설',   c: '#fbbf24', inc: 75,     hatch: 80,   w: 4,    pen: 0.84, spd: 8 },
+  { n: '코스믹', c: '#c084fc', inc: 300,    hatch: 150,  w: 0.8,  pen: 0.80, spd: 15 },
+  { n: '비밀',   c: '#ff3860', inc: 1200,   hatch: 300,  w: 0.15, pen: 0.76, spd: 30 },
+  { n: '영원한', c: '#2ef2d6', inc: 5000,   hatch: 600,  w: 0.04, pen: 0.72, spd: 60 },
+  { n: '디바인', c: '#fff3b0', inc: 20000,  hatch: 1200, w: 0.01, pen: 0.68, spd: 120 }
+];
+
+// 지역 (16곳) — 각 지역마다 등급별 펫 8마리
+// g: 땅, rd: 길, st/sb: 하늘 위/아래, fog, sun: 햇빛색, si: 햇빛세기, pt: 날리는 입자, pc: 입자색, prop: 소품 종류, ac: 알 기본색
+G.ZONES = [
+  { n: '숲', g: '#5a9b3c', rd: '#a98b5c', st: '#6fb7ff', sb: '#d9f1ff', fog: '#cfe9ff', sun: '#fff4dc', si: 2.6, pt: 'leaf', pc: '#9be26a', prop: 'forest', ac: '#8bc46a',
+    pets: ['도토리다람쥐', '숲토끼', '꽃사슴', '부엉박사', '은빛여우', '이끼곰', '숲의정령', '세계수드래곤'] },
+  { n: '연못', g: '#4f9f62', rd: '#b9a77a', st: '#7cc8ff', sb: '#e6fbff', fog: '#d3f1f5', sun: '#fffbe6', si: 2.5, pt: 'bubble', pc: '#bff4ff', prop: 'pond', ac: '#6fd0d8',
+    pets: ['개굴이', '오리둥둥', '연꽃거북', '장난꾸러기수달', '물총새', '비단잉어왕', '물의요정', '연못의수호룡'] },
+  { n: '사막', g: '#e3bf72', rd: '#c99a52', st: '#5aaeff', sb: '#ffe9bf', fog: '#f6dfae', sun: '#fff0c8', si: 3.0, pt: 'dust', pc: '#f4d8a0', prop: 'desert', ac: '#e8c27a',
+    pets: ['사막도마뱀', '페넥여우', '꼬리전갈', '쌍봉낙타', '모래뱀', '스핑크스냥', '황금스카라브', '파라오드래곤'] },
+  { n: '정글', g: '#2f7a35', rd: '#7b5b34', st: '#5fb6a0', sb: '#dff7d0', fog: '#b6dcae', sun: '#fff2c0', si: 2.2, pt: 'spore', pc: '#d8ff8a', prop: 'jungle', ac: '#4caf50',
+    pets: ['수다앵무새', '꼬마원숭이', '카멜레온', '독화살개구리', '흑표범', '고릴라킹', '정글샤먼', '케찰코아틀'] },
+  { n: '눈', g: '#eef6ff', rd: '#c4d4e6', st: '#9cc6f0', sb: '#f4f9ff', fog: '#e7f1fb', sun: '#ffffff', si: 2.2, pt: 'snow', pc: '#ffffff', prop: 'snow', ac: '#dff1ff',
+    pets: ['아기펭귄', '북극토끼', '눈올빼미', '북극여우', '바다표범', '설인', '얼음정령', '서리용'] },
+  { n: '화산', g: '#3a2622', rd: '#5a3a30', st: '#3b1410', sb: '#ff7a3c', fog: '#6a2a1c', sun: '#ffb070', si: 2.0, pt: 'ember', pc: '#ff8a2a', prop: 'volcano', ac: '#ff6a2a',
+    pets: ['불도마뱀', '용암달팽이', '화산게', '불새병아리', '마그마골렘', '피닉스', '이프리트', '화산룡'] },
+  { n: '심해', g: '#173a5e', rd: '#24527a', st: '#031a33', sb: '#0d5a8a', fog: '#0a3558', sun: '#7fd4ff', si: 1.4, pt: 'bubble', pc: '#8fe3ff', prop: 'deepsea', ac: '#2b8fd6',
+    pets: ['꼬마아귀', '빛해파리', '먹물문어', '아기해마', '망치상어', '크라켄', '심해의왕', '레비아탄'] },
+  { n: '선사시대', g: '#7a8a3a', rd: '#8f6e45', st: '#e7a35a', sb: '#ffe0a8', fog: '#e8c993', sun: '#ffd8a0', si: 2.6, pt: 'dust', pc: '#e8d0a0', prop: 'prehistoric', ac: '#a6b35a',
+    pets: ['아기공룡', '트리케라톱스', '프테라노돈', '스테고사우루스', '털매머드', '티라노', '원시정령', '고대용'] },
+  { n: '썬더', g: '#2c3040', rd: '#3c4256', st: '#151826', sb: '#4a5578', fog: '#323a52', sun: '#bcd0ff', si: 1.5, pt: 'spark', pc: '#fff36a', prop: 'thunder', ac: '#ffe14a',
+    pets: ['번개쥐', '전기뱀장어', '천둥새끼새', '번개늑대', '폭풍매', '뇌신수', '천둥골렘', '뇌룡'] },
+  { n: '코스믹', g: '#1c1238', rd: '#2c2056', st: '#05030f', sb: '#3a1f72', fog: '#1c1240', sun: '#d6b8ff', si: 1.6, pt: 'star', pc: '#ffffff', prop: 'cosmic', ac: '#8b5cf6',
+    pets: ['별고양이', '우주해파리', '혜성여우', '성운토끼', '블랙홀슬라임', '은하고래', '우주신', '코스믹드래곤'] },
+  { n: '벚꽃', g: '#9fcf86', rd: '#e8c8c8', st: '#ffb7d0', sb: '#fff0f5', fog: '#ffe3ee', sun: '#fff0f4', si: 2.6, pt: 'petal', pc: '#ffb3cf', prop: 'sakura', ac: '#ffb6d1',
+    pets: ['벚꽃참새', '꽃잎토끼', '꼬마너구리', '두루미', '구미호', '벚꽃사슴', '벚꽃요정', '벚꽃용'] },
+  { n: '타이탄 사원', g: '#b9a57a', rd: '#d8c79a', st: '#f0b552', sb: '#fff1c8', fog: '#f1dfb0', sun: '#ffe7b0', si: 2.8, pt: 'dust', pc: '#ffe1a0', prop: 'temple', ac: '#d6b45a',
+    pets: ['석상골렘', '사원고양이', '황금원숭이', '수호사자', '거인병사', '타이탄', '고대신관', '타이탄킹'] },
+  { n: '천사&악마', g: '#d8d2e6', rd: '#b0a0c0', st: '#3a0d1e', sb: '#ffe8f4', fog: '#cdb7cc', sun: '#ffe9f0', si: 2.4, pt: 'feather', pc: '#ffffff', prop: 'angeldevil', ac: '#ffffff',
+    pets: ['아기천사', '꼬마악마', '하프천사', '불꽃임프', '대천사', '마왕', '세라핌', '루시퍼드래곤'] },
+  { n: '마법의 숲', g: '#2a3f5a', rd: '#463a6a', st: '#140a33', sb: '#3a2a7a', fog: '#2a2050', sun: '#b8a0ff', si: 1.5, pt: 'spore', pc: '#7affea', prop: 'magic', ac: '#6ff0ff',
+    pets: ['버섯요정', '마법고양이', '유니콘', '픽시', '마법부엉이', '그리핀', '대마법사', '마법의세계수'] },
+  { n: '에일리언 행성', g: '#5d2f73', rd: '#3c7a6a', st: '#0c2a26', sb: '#68ffb0', fog: '#2e5a4a', sun: '#c0ffd8', si: 1.8, pt: 'spore', pc: '#9dff6a', prop: 'alien', ac: '#7dff8a',
+    pets: ['초록외계인', '말랑슬라임', '촉수펫', '우주벌레', 'UFO펫', '외계여왕', '행성파괴자', '에일리언갓'] },
+  { n: '툰드라', g: '#a9bcc4', rd: '#d6e2e8', st: '#203a5a', sb: '#9be7d0', fog: '#b7cad4', sun: '#eaf6ff', si: 1.9, pt: 'snow', pc: '#ffffff', prop: 'tundra', ac: '#bfe6ff',
+    pets: ['순록', '북극늑대', '털코뿔소', '바다코끼리', '눈표범', '북극곰왕', '오로라정령', '툰드라타이탄'] }
+];
+G.LOBBY = { g: '#7ec850', rd: '#d8d0bc', st: '#58a8ff', sb: '#dff2ff', fog: '#d6ecff', sun: '#fff6e4', si: 2.8, pt: 'none', pc: '#ffffff' };
+
+// 알에 바르는 특성 (11종) — 상점 구매
+G.TRAITS = [
+  { n: '황금',   c: '#ffd54a', m: 1.5, cost: 2e3 },
+  { n: '다이아', c: '#7fe7ff', m: 2,   cost: 1.2e4 },
+  { n: '불꽃',   c: '#ff6b2c', m: 2.5, cost: 6e4 },
+  { n: '얼음',   c: '#a8e4ff', m: 3,   cost: 3e5 },
+  { n: '번개',   c: '#fff35a', m: 4,   cost: 1.5e6 },
+  { n: '독',     c: '#8cff4a', m: 5,   cost: 7e6 },
+  { n: '그림자', c: '#6b5b95', m: 6,   cost: 3e7 },
+  { n: '무지개', c: 'rainbow', m: 8,   cost: 1.5e8 },
+  { n: '은하',   c: '#b98cff', m: 10,  cost: 7e8 },
+  { n: '천상',   c: '#fff8d0', m: 15,  cost: 3e9 },
+  { n: '혼돈',   c: '#ff2e88', m: 25,  cost: 1.5e10 }
+];
+
+// 트레일 (12종)
+G.TRAILS = [
+  { n: '산들바람', c: '#e8fbff', b: 0.02, cost: 500 },
+  { n: '하트',     c: '#ff5c8a', b: 0.03, cost: 5e3 },
+  { n: '별빛',     c: '#ffe680', b: 0.04, cost: 2.5e4 },
+  { n: '불꽃',     c: '#ff7a1a', b: 0.05, cost: 1e5 },
+  { n: '얼음결정', c: '#9fe8ff', b: 0.06, cost: 5e5 },
+  { n: '번개',     c: '#fff04a', b: 0.07, cost: 2.5e6 },
+  { n: '벚꽃잎',   c: '#ffb3d1', b: 0.08, cost: 1e7 },
+  { n: '독안개',   c: '#8cff5a', b: 0.09, cost: 5e7 },
+  { n: '천사깃털', c: '#ffffff', b: 0.10, cost: 2.5e8 },
+  { n: '은하수',   c: '#b07cff', b: 0.12, cost: 1e9 },
+  { n: '무지개',   c: 'rainbow', b: 0.15, cost: 5e9 },
+  { n: '공허',     c: '#2a0a3a', b: 0.20, cost: 2.5e10 }
+];
+
+// 러닝머신 13단계: g = 초당 속도 증가, cost = 해금 비용
+G.MILLS = [
+  { g: 1, cost: 0 }, { g: 2, cost: 300 }, { g: 4, cost: 2e3 }, { g: 7, cost: 1e4 },
+  { g: 12, cost: 5e4 }, { g: 20, cost: 2.5e5 }, { g: 35, cost: 1.2e6 }, { g: 60, cost: 6e6 },
+  { g: 100, cost: 3e7 }, { g: 170, cost: 1.5e8 }, { g: 300, cost: 8e8 }, { g: 500, cost: 4e9 },
+  { g: 900, cost: 2e10 }
+];
+G.MILL_COLORS = ['#9aa5b1', '#4ade80', '#22c55e', '#38bdf8', '#3b82f6', '#a78bfa', '#c084fc', '#f472b6', '#fb7185', '#f59e0b', '#fbbf24', '#2ef2d6', '#fff3b0'];
+
+G.ZONE_LEN = 44;
+G.SLOTS = 10;
+G.BOT_NAMES = ['냥냥봇', '멍멍봇', '꿀벌봇', '고래봇', '여우봇'];
+G.BOT_COLORS = ['#ff8fab', '#ffb020', '#facc15', '#38bdf8', '#fb923c'];
+
+G.zoneMult = z => Math.pow(1.7, z);
+G.traitMult = tr => (tr || []).reduce((m, t) => m * G.TRAITS[t].m, 1);
+G.incomeOf = it => G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.h ? 1 : 0.35);
+G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.h ? 80 : 40));
+G.petName = (z, r) => G.ZONES[z].pets[r];
+
+G.rollRarity = z => {
+  const w = G.RAR.map((R, r) => R.w * Math.exp(z * 0.085 * r * (1 + z * 0.01)));
+  let s = w.reduce((a, b) => a + b, 0) * Math.random();
+  for (let r = 0; r < w.length; r++) { s -= w[r]; if (s <= 0) return r; }
+  return 0;
+};
+
+G.fmt = n => {
+  if (!isFinite(n)) return '∞';
+  const neg = n < 0; n = Math.abs(n);
+  const u = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
+  let i = 0;
+  while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; }
+  const s = i === 0 ? Math.floor(n).toString() : (n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : Math.floor(n).toString());
+  return (neg ? '-' : '') + s + u[i];
+};
+G.uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+G.ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }, del(k) { try { localStorage.removeItem(k); } catch (e) { } } };
+
+// 지역 보스 (16) — 알을 훔치면 그 지역 보스가 쫓아옴. 지역이 뒤로 갈수록 빠름
+// t: 모양 종류, c: 몸 색, c2: 보조 색, e: 눈/발광 색
+G.BOSSES = [
+  { n: '닭',              t: 'bird',  c: '#ffffff', c2: '#e53935', e: '#ff3030', chicken: true },
+  { n: '거위',            t: 'bird',  c: '#f4f4f0', c2: '#ff9800', e: '#ff3030', goose: true },
+  { n: '전갈',            t: 'scorp', c: '#c8842a', c2: '#5a3210', e: '#ff3030' },
+  { n: '호랑이',          t: 'cat',   c: '#f08a1c', c2: '#1a1a1a', e: '#ffe14a', stripes: true },
+  { n: '예티',            t: 'ape',   c: '#f2f6ff', c2: '#8fb3d9', e: '#4ad8ff' },
+  { n: '케르베로스',      t: 'dog3',  c: '#2a2226', c2: '#ff4a1a', e: '#ff3a00' },
+  { n: '고래',            t: 'whale', c: '#2f5f9a', c2: '#dfe9f2', e: '#5ae0ff' },
+  { n: '티렉스',          t: 'rex',   c: '#5f7f34', c2: '#d8c88a', e: '#ffcc00' },
+  { n: '전설의 양',       t: 'sheep', c: '#fff6d8', c2: '#ffd54a', e: '#fff07a' },
+  { n: '예티고릴라',      t: 'ape',   c: '#c8d8ea', c2: '#2a3a52', e: '#ffe14a', thunder: true },
+  { n: '오니타이거',      t: 'cat',   c: '#7a2bd6', c2: '#1a0a2a', e: '#ff4af0', stripes: true, horns: true },
+  { n: '고릴라킹',        t: 'ape',   c: '#3a3036', c2: '#ffd54a', e: '#ff3030', crown: true },
+  { n: '천사악마 에테론', t: 'demon', c: '#ffffff', c2: '#c4102a', e: '#ffe680' },
+  { n: '마법의 사자',     t: 'cat',   c: '#e0b04a', c2: '#8a4aff', e: '#7affea', mane: true, magic: true },
+  { n: '에일리언 사자',   t: 'cat',   c: '#5adf6a', c2: '#3a1a6a', e: '#ff4af0', mane: true, alien: true },
+  { n: '북극곰',          t: 'bear',  c: '#f6fbff', c2: '#2a2a32', e: '#4ad8ff' }
+];
+G.bossSpeed = z => 12 + z * 6 + z * z * 0.2;
+// 권장 속도: 평균적인 알을 들고도 보스보다 25% 빠른 속도 스탯
+G.recSpeed = z => { const need = G.bossSpeed(z) * 1.25 / 0.85; const v = Math.pow(Math.max(0, need - 10) / 2.4, 2); const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(10, Math.ceil(v / p) * p); };

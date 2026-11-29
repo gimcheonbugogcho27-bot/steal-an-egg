@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>알을 훔쳐라</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<!-- 시작 화면 -->
+<div id="title">
+  <div class="tbox">
+    <div class="eggs"><i style="--c:#c9d1d9"></i><i style="--c:#38bdf8"></i><i style="--c:#fbbf24"></i><i style="--c:#c084fc"></i><i style="--c:#ff3860"></i><i style="--c:#2ef2d6"></i><i style="--c:#fff3b0"></i></div>
+    <h1>STEAL AN EGG<small>알을 훔쳐라</small></h1>
+    <p>16개 지역 끝까지 달려 희귀한 알을 훔치고, 기지에서 부화시켜 최강의 알 도둑이 되세요!</p>
+    <input id="nickIn" maxlength="16" placeholder="닉네임">
+    <button id="play">플레이</button>
+    <div id="loadMsg">3D 엔진 불러오는 중…</div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hide">
+  <div class="stats">
+    <div class="st money"><span>돈</span><b id="money">$0</b><em id="inc">+$0/s</em></div>
+    <div class="st speed"><span>속도</span><b id="spd">10</b></div>
+  </div>
+  <div class="zonebox"><div id="zoneName">로비</div><div id="track"></div></div>
+  <div class="tr"><button id="btnRank">랭킹</button><button id="btnSet">설정</button></div>
+</div>
+<div id="side" class="hide">
+  <button id="btnShop" class="sb shop"><i class="ic-cart"></i>상점</button>
+  <button id="btnIndex" class="sb idx"><i class="ic-book"></i>인덱스</button>
+  <button id="btnBase" class="sb base"><i class="ic-home"></i>기지</button>
+</div>
+<div id="banner"></div>
+<div id="toasts"></div>
+<div id="floats"></div>
+<div id="carry" class="hide"></div>
+<div id="bossBar" class="hide"></div>
+<div id="popup"></div>
+
+<div id="ctrl" class="hide">
+  <div id="joy"><div id="knob"></div></div>
+  <div class="joyhint">여기를 드래그해 이동</div>
+  <button id="btnAct" class="off"><span>행동</span></button>
+  <button id="btnJump"><span>점프</span></button>
+  <button id="btnLock"><span>기지 잠금</span></button>
+</div>
+
+<div id="modalBg"><div id="modal" class="modal"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="config.js" onerror="void 0"></script>
+<script src="js/data.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script>
+{
+  const nick = document.getElementById('nickIn'), play = document.getElementById('play'), msg = document.getElementById('loadMsg');
+  try { const s = JSON.parse(localStorage.getItem('steal_egg_save_v1')); if (s && s.name) nick.value = s.name; } catch (e) {}
+  if (!nick.value) nick.value = '알도둑' + Math.floor(100 + Math.random() * 900);
+  if (window.THREE) msg.textContent = '준비 완료!'; else msg.textContent = '3D 엔진을 불러오지 못했어요. 인터넷 연결을 확인하세요.';
+  play.onclick = async () => {
+    if (!window.THREE) return;
+    play.disabled = true; msg.textContent = '월드를 만드는 중…';
+    G.sfx('buy');
+    await new Promise(r => setTimeout(r, 30));
+    try { await G.start(nick.value.trim()); document.getElementById('title').classList.add('gone'); }
+    catch (e) { console.error(e); msg.textContent = '오류: ' + e.message; play.disabled = false; }
+  };
+}
+</script>
+</body>
+</html>
