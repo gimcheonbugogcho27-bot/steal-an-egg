@@ -265,7 +265,7 @@
   };
   // 펫 버튼: 장착 · 최고 펫 장착 · 특성
   UI.openPets = () => {
-    open('펫', '', 'pets');
+    open('펫', '', 'petpanel');
     let sel = '';
     const render = () => {
       S = G.S();
