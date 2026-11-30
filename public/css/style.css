@@ -277,3 +277,7 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 @keyframes tutIn { from { transform: translateY(-12px) scale(.95); opacity: 0; } }
 @media (max-width: 700px) { #tut { top: 120px; width: min(300px, 70vw); } }
 #tut { top: 124px; } @media (max-width: 700px) { #tut { top: 136px; } }
+
+.formula { display: block; color: #9fe8c0 !important; font-size: 12px !important; margin-top: 2px; }
+.sizeinfo { display: grid; gap: 3px; background: rgba(0,0,0,.25); border: 2px solid rgba(255,216,74,.4); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; }
+.sizeinfo b { color: #ffd84a; } .sizeinfo span::before { content: '• '; color: #ffd84a; } .sizeinfo em { font-style: normal; color: #7dffb0; }

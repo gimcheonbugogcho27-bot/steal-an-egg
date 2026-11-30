@@ -187,7 +187,7 @@
     const el = $('#carry');
     if (!it) { el.classList.add('hide'); return; }
     const R = G.RAR[it.r];
-    el.innerHTML = `<b style="color:${R.c}">${esc(G.itemName(it))}</b> 운반 중 · 내 기지로! <small>속도 ×${R.pen}</small>`;
+    el.innerHTML = `<b style="color:${R.c}">${esc(G.itemName(it))}</b> 운반 중 · 로비로 도망쳐! <small>달리기 ×${G.carryPen(it).toFixed(2)} (${R.n} ×${R.pen} · 크기 ×${(it.sz || 1).toFixed(1)})</small>`;
     el.classList.remove('hide');
   };
   UI.toast = (msg, c = '#fff') => {
@@ -225,9 +225,9 @@
     open('상점', '', 'shop');
     const render = () => {
       S = G.S();
-      let h = `<div class="tabs"><button data-t="trait" class="${tab === 'trait' ? 'on' : ''}">특성 (알에 바르기)</button><button data-t="trail" class="${tab === 'trail' ? 'on' : ''}">트레일</button></div>${money()}`;
+      let h = `<div class="tabs"><button data-t="trait" class="${tab === 'trait' ? 'on' : ''}">변이 (알·펫에 바르기)</button><button data-t="trail" class="${tab === 'trail' ? 'on' : ''}">트레일</button></div>${money()}`;
       if (tab === 'trait') {
-        h += `<p class="hint">구매한 특성은 <b>기지 관리</b>에서 알이나 펫에 바를 수 있어요. 한 마리에 최대 3개, 효과는 곱해져요.</p><div class="grid">`;
+        h += `<p class="hint">구매한 변이는 <b>펫</b> 버튼에서 펫에 바를 수 있어요. 한 마리에 최대 3개, 배수는 곱해져요.<br><b>최종 수익 = 기본 수익 × 변이 배수 × 크기 배수</b></p><div class="grid">`;
         G.TRAITS.forEach((T, i) => {
           const bg = T.c === 'rainbow' ? 'linear-gradient(135deg,#ff5a5a,#ffd84a,#5aff9a,#5ac8ff,#b45aff)' : `radial-gradient(circle at 35% 30%,#fff8,${T.c} 45%,#0004)`;
           h += `<div class="card"><div class="orb" style="background:${bg}"></div><b>${esc(T.n)}</b><small>수익 ×${T.m}</small><small>보유 ${S.inv[i]}개</small><button class="buy" data-i="${i}" ${S.money < T.cost ? 'disabled' : ''}>$${G.fmt(T.cost)}</button></div>`;
@@ -246,7 +246,7 @@
         const i = +b.dataset.i;
         const ok = tab === 'trait' ? G.buyTrait(i) : G.buyTrail(i);
         if (!ok) { G.sfx('no'); UI.toast('돈이 부족해요', '#ff5a6a'); }
-        else UI.toast(tab === 'trait' ? `${G.TRAITS[i].n} 특성 구매!` : `${G.TRAILS[i].n} 트레일`, '#7dffb0');
+        else UI.toast(tab === 'trait' ? `${G.TRAITS[i].n} 변이 구매!` : `${G.TRAILS[i].n} 트레일`, '#7dffb0');
         render();
       });
     };
@@ -277,9 +277,10 @@
   const itemRow = (it, k, extra) => {
     const R = G.RAR[it.r], now = Date.now();
     const pp = it.p || 0, boost = G.isNight(now) ? G.NIGHT.boost : 1;
-    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / R.hatch * 100)}%"></div><span>${it.ready ? '펫 우리가 가득 — 우리를 넓히면 부화' : it.t ? `부화 ${Math.max(0, Math.ceil((R.hatch - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : '부화 둥지에 놓으면 부화 시작'}</span></div>`;
+    const HT = G.hatchTime(it);
+    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / HT * 100)}%"></div><span>${it.ready ? '펫 우리가 가득 — 우리를 넓히면 부화' : it.t ? `부화 ${Math.max(0, Math.ceil((HT - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : `부화 시간 ${HT}초 · 부화 둥지에 놓으면 시작`}</span></div>`;
     const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<div class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></div>`;
-    return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · ${G.sizeText(it.sz)} · ${G.incomeText(it)}</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
+    return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · ${G.sizeText(it.sz)} · ${G.incomeText(it)}</small><div>${(it.tr || []).map(traitChip).join('')}</div><small class="formula">${G.incomeFormula(it)}${it.h ? '' : ' (부화 후)'}</small>${prog}</div>${extra || ''}</div>`;
   };
   // 알 버튼: 부화 중인 알
   UI.openEggs = () => {
@@ -287,7 +288,7 @@
     const render = () => {
       S = G.S();
       const n = S.slots.filter(Boolean).length;
-      let h = `<p class="hint">기지의 부화 둥지 <b>${n} / ${G.SLOTS}</b> · 밤에는 부화가 30배 빨라요. 부화 전 알은 돈을 벌지 않아요.</p>`;
+      let h = `<div class="sizeinfo"><b>알 크기에 따라 달라지는 것</b><span>수익 배수 — 큰 알일수록 커져요</span><span>달리는 속도 — 큰 알을 들면 느려져요</span><span>부화 시간 — 큰 알일수록 오래 걸려요</span><em>최종 수익 = 기본 수익 × 변이 배수 × 크기 배수</em></div><p class="hint">기지의 부화 둥지 <b>${n} / ${G.SLOTS}</b> · 밤에는 부화가 30배 빨라요. 부화 전 알은 돈을 벌지 않아요.</p>`;
       if (!n) h += '<div class="row empty">부화 중인 알이 없어요</div>';
       S.slots.forEach((it, k) => { if (it) h += itemRow(it, k, `<button class="buy ghostbtn tobag" data-k="${k}">가방으로</button>`); });
       if (S.bag.length) { h += `<h4 class="sub">가방에 있는 알 ${S.bag.length}개</h4>`; S.bag.forEach((it, i) => { h += itemRow(it, i, `<button class="buy place" data-i="${i}">둥지에 놓기</button>`); }); h += `<button class="ghost" id="placeAll">가방의 알 모두 놓기</button>`; }
@@ -313,16 +314,16 @@
       pets.forEach(p => { h += `<div class="sel ${sel === p.id ? 'on' : ''}" data-id="${p.id}">${itemRow(p, 0, `<button class="buy eqbtn ${p.eq ? 'on' : ''}" data-id="${p.id}">${p.eq ? '장착 해제' : '장착'}</button>`)}</div>`; });
       const sp = S.pets.find(p => p.id === sel);
       if (sp) {
-        h += `<div class="traitpick"><h4>${esc(G.itemName(sp))}에 바를 특성</h4><div class="grid">`;
+        h += `<div class="traitpick"><h4>${esc(G.itemName(sp))}에 바를 변이</h4><div class="grid">`;
         G.TRAITS.forEach((T, i) => { h += `<button class="tp" data-i="${i}" ${S.inv[i] <= 0 ? 'disabled' : ''}>${traitChip(i)}<small>보유 ${S.inv[i]}</small></button>`; });
-        h += `</div><button class="ghost" id="goShop">특성 사러 가기</button></div>`;
+        h += `</div><button class="ghost" id="goShop">변이 사러 가기</button></div>`;
       }
       body().innerHTML = h;
       $('#best').onclick = () => { G.equipBest(); UI.toast('가장 많이 버는 펫으로 장착했어요!', '#7dffb0'); render(); };
       $('#pen').onclick = () => { if (G.expandPen()) UI.toast('펫 우리가 넓어졌어요!', '#7dffb0'); else UI.toast('돈이 부족해요', '#ff5a6a'); render(); };
       body().querySelectorAll('.sel').forEach(d => d.onclick = () => { sel = d.dataset.id; render(); body().querySelector('.traitpick')?.scrollIntoView({ block: 'nearest' }); });
       body().querySelectorAll('.eqbtn').forEach(b => b.onclick = e => { e.stopPropagation(); const p = S.pets.find(q => q.id === b.dataset.id); const err = G.equipPet(b.dataset.id, !p.eq); if (err) UI.toast(err, '#ffb020'); render(); });
-      body().querySelectorAll('.tp').forEach(b => b.onclick = () => { const e = G.applyTrait(sel, +b.dataset.i); UI.toast(e || '특성을 발랐어요!', e ? '#ffb020' : '#7dffb0'); render(); });
+      body().querySelectorAll('.tp').forEach(b => b.onclick = () => { const e = G.applyTrait(sel, +b.dataset.i); UI.toast(e || '변이를 발랐어요!', e ? '#ffb020' : '#7dffb0'); render(); });
       const gs = body().querySelector('#goShop'); if (gs) gs.onclick = () => UI.openShop('trait');
     };
     render();
@@ -360,7 +361,7 @@
       S = G.S();
       pick = pick.filter(r => G.getRef(r));
       const r0 = pick.length ? G.getRef(pick[0]).r : -1;
-      let h = `<p class="hint">같은 등급 3개를 넣으면 <b>한 단계 높은 등급의 알</b>이 가방에 들어와요. 지역은 가장 높은 것, 특성은 최대 3개까지 이어져요.</p>`;
+      let h = `<p class="hint">같은 등급 3개를 넣으면 <b>한 단계 높은 등급의 알</b>이 가방에 들어와요. 지역은 가장 높은 것, 변이는 최대 3개까지 이어져요.</p>`;
       h += `<div class="fslots">${[0, 1, 2].map(i => { const it = pick[i] ? G.getRef(pick[i]) : null; return `<div class="fs" style="--c:${it ? G.RAR[it.r].c : '#556'}">${it ? esc(G.itemName(it)) : '+'}</div>`; }).join('')}<div class="arrow">→</div><div class="fs out" style="--c:${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].c : '#556'}">${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].n + ' 알' : '?'}</div></div>`;
       h += `<button class="big" id="doFuse" ${pick.length === 3 && !busy ? '' : 'disabled'}>${busy ? '퓨즈 중…' : '퓨즈!'}</button>`;
       const row = (it, ref) => { const ok = it.r < 7 && (r0 < 0 || it.r === r0); return `<div class="sel ${pick.includes(ref) ? 'on' : ''} ${ok ? '' : 'dim'}" data-r="${ref}">${itemRow(it, 0)}</div>`; };

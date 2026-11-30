@@ -319,7 +319,7 @@
     ped.special = force !== undefined && force >= 5;
     const sz = forceSz ?? G.rollSize();
     ped.item = { z: ped.zone, r, sz };
-    ped.obj = M.makeEgg(ped.zone, r); ped.obj.position.y = 0.95; ped.obj.scale.setScalar(sz * (ped.special ? 1.35 : 1)); ped.grp.add(ped.obj);
+    ped.obj = M.makeEgg(ped.zone, r, { nest: true }); ped.obj.position.y = 0.95; ped.obj.scale.setScalar(sz * (ped.special ? 1.35 : 1)); ped.grp.add(ped.obj);
     const R = G.RAR[r];
     ped.label = M.label([{ t: ped.special ? G.eggName(ped.zone, r) : R.n, c: R.c }, { t: '$' + G.fmt(G.incomeOf({ z: ped.zone, r, h: true, sz })) + '/s', c: '#ffffff' }, { t: G.sizeText(sz), c: sz >= 1.8 ? '#ffd84a' : '#c8d4ff' }], { s: 0.75, fs: 40 });
     ped.label.position.y = 3.6 + sz * 1.0; ped.grp.add(ped.label);

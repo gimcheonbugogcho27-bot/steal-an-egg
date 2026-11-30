@@ -61,7 +61,7 @@
   function moveSpeed() {
     let v = G.moveFor(S.speed);
     if (S.trail >= 0) v *= 1 + G.TRAILS[S.trail].b;
-    if (P.carry) v *= G.RAR[P.carry.item.r].pen;
+    if (P.carry) v *= G.carryPen(P.carry.item);
     return v;
   }
   G.moveSpeed = moveSpeed;
@@ -180,7 +180,7 @@
       sl.it = it;
       if (!it) return;
       const sz = it.sz || 1;
-      const o = M.makeEgg(it.z, it.r, { traits: it.tr }); o.scale.setScalar(sz);
+      const o = M.makeEgg(it.z, it.r, { traits: it.tr, nest: true }); o.scale.setScalar(sz);
       o.position.set(sl.x, 0.5, sl.z); o.rotation.y = base.side * Math.PI / 2;
       base.grp.add(o); sl.obj = o;
       const R = G.RAR[it.r];
@@ -385,7 +385,7 @@
       S.slots.forEach((it, k) => {
         if (!it) return;
         if (!it.ready) it.p = (it.p ?? Math.max(0, (now - it.t) / 1000)) + hdt * mult;
-        if (it.p >= G.RAR[it.r].hatch) {
+        if (it.p >= G.hatchTime(it)) {
           if (S.pets.length >= S.penCap) { if (!it.ready) { it.ready = true; changed = true; G.ui.toast(`펫 우리가 가득 찼어요! 우리를 넓히면 ${itemName(it)}이(가) 부화해요`, '#ffb020'); } return; }
           S.slots[k] = null; it.ready = false; it.h = true; it.eq = eqCount() < G.EQUIP_MAX; S.pets.push(it); changed = true;
           const sl = myBase().slots[k]; W.emit(sl.x, 1.5, sl.z, it.r >= 6 ? 'rainbow' : G.RAR[it.r].c, 70, 11); G.sfx('hatch');
@@ -416,7 +416,7 @@
       base.slots.forEach(sl => {
         if (!sl.obj) return;
         const it = sl.it, u = sl.obj.userData;
-        if (it) { const prog = Math.min(1, (it.p || 0) / G.RAR[it.r].hatch); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
+        if (it) { const prog = Math.min(1, (it.p || 0) / G.hatchTime(it)); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
         if (u.tfx) u.tfx.children.forEach(r => r.rotation.z += dt * r.userData.spin);
       });
       if (base.petObjs) for (const v of base.petObjs.values()) {
@@ -599,8 +599,8 @@
   G.applyTrait = (id, ti) => {
     const it = S.pets.find(p => p.id === id) || S.slots.find(e => e && e.id === id); if (!it || S.inv[ti] <= 0) return '없음';
     it.tr = it.tr || [];
-    if (it.tr.includes(ti)) return '이미 바른 특성';
-    if (it.tr.length >= 3) return '특성은 최대 3개';
+    if (it.tr.includes(ti)) return '이미 바른 변이';
+    if (it.tr.length >= 3) return '변이는 최대 3개';
     S.inv[ti]--; it.tr.push(ti); syncBase();
     const b = myBase(); W.emit(b.x, 2, b.z, G.TRAITS[ti].c === 'rainbow' ? 'rainbow' : G.TRAITS[ti].c, 60); G.sfx('buy');
     return '';

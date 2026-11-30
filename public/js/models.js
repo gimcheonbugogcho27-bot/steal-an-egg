@@ -202,6 +202,12 @@
       halo.scale.set(3.2, 3.2, 1); halo.position.y = 0.82; grp.add(halo);
       grp.userData.halo = halo;
     }
+    if (opt.nest) { // 지푸라기 둥지
+      const straw = M.mat('#c8a060', { r: 0.95, flat: true }), dark = M.mat('#8a6a3a', { r: 0.95, flat: true });
+      const ring = new T.Mesh(M.geo.torus, straw); ring.rotation.x = Math.PI / 2; ring.scale.set(1.5, 1.5, 3.2); ring.position.y = 0.12; grp.add(ring);
+      for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, st = new T.Mesh(M.geo.box, i % 3 ? straw : dark); st.scale.set(0.06, 0.06, 1.1); st.position.set(Math.cos(a) * 0.7, 0.16 + (i % 2) * 0.06, Math.sin(a) * 0.7); st.rotation.set(0.2, -a + (i % 2 ? 0.6 : -0.6), 0); grp.add(st); }
+      grp.userData.egg && (grp.userData.egg.position.y += 0.12);
+    }
     if (opt.traits && opt.traits.length) M.addTraitFx(grp, opt.traits);
     grp.userData.r = r;
     return grp;

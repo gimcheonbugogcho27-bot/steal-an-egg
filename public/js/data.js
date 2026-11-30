@@ -221,3 +221,11 @@ G.EMOTES = [
 G.cleanRoom = r => String(r || '').replace(/[^0-9A-Za-z가-힣_-]/g, '').slice(0, 12);
 G.room = G.cleanRoom(G.ls.get('egg_room') || '');
 G.roomLabel = () => G.room ? (G.room.endsWith('반') ? G.room : G.room + '반') : '';
+
+// ---- 알 크기 효과: 큰 알일수록 수익↑, 들고 달리는 속도↓, 부화 시간↑ ----
+G.sizePen = sz => Math.min(1.1, 1 / (1 + ((sz || 1) - 1) * 0.3));        // ×3 → 0.63, ×0.6 → 1.1
+G.hatchTime = it => Math.round(G.RAR[it.r].hatch * Math.pow(it.sz || 1, 0.9)); // ×3 → 약 2.7배
+G.carryPen = it => G.RAR[it.r].pen * G.sizePen(it.sz);
+// 최종 수익 = 기본 수익 × 변이 배수 × 크기 배수
+G.incomeParts = it => ({ base: G.RAR[it.r].inc * G.zoneMult(it.z), mut: G.traitMult(it.tr), size: it.sz || 1 });
+G.incomeFormula = it => { const p = G.incomeParts(it); return `기본 $${G.fmt(p.base)} × 변이 ×${+p.mut.toFixed(2)} × 크기 ×${p.size.toFixed(1)} = $${G.fmt(p.base * p.mut * p.size)}/s`; };
