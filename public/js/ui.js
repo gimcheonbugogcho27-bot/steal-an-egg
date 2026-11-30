@@ -76,11 +76,11 @@
     const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
     press($('#btnJump'), () => G.jump());
     press($('#btnAct'), () => G.action());
-    press($('#btnLock'), () => G.lockBase());
     $('#modalBg').addEventListener('click', e => { if (e.target.id === 'modalBg') UI.close(); });
     // 지역 트랙
     $('#track').innerHTML = G.ZONES.map((z, i) => `<i style="background:${z.ac}" title="${esc(z.n)}"></i>`).join('') + '<b id="trackMe"></b>';
     UI.zone(-1);
+    UI.bag();
   };
   let lastFrame = 0;
   UI.frame = (inc) => {
@@ -93,10 +93,7 @@
     $('#trackMe').style.left = (pct * 100) + '%';
     const c = P.ctx, act = $('#btnAct');
     if (c) { act.classList.remove('off'); act.querySelector('span').textContent = c.label; } else act.classList.add('off');
-    const d = Date.now(), lk = $('#btnLock');
-    if (d < S.lockUntil) { lk.className = 'on'; lk.querySelector('span').textContent = '잠금 ' + Math.ceil((S.lockUntil - d) / 1000) + 's'; }
-    else if (d < S.lockReady) { lk.className = 'cd'; lk.querySelector('span').textContent = '대기 ' + Math.ceil((S.lockReady - d) / 1000) + 's'; }
-    else { lk.className = ''; lk.querySelector('span').textContent = '기지 잠금'; }
+    $('#online').textContent = G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…');
     const B = G.Boss.active, bb = $('#bossBar');
     if (B && (B.state === 'chase' || B.state === 'roar')) {
       const d = Math.hypot(P.x - B.x, P.z - B.zz);
@@ -104,6 +101,23 @@
       bb.innerHTML = `<b>보스 ${esc(B.def.n)}</b> 추격 중 · ${Math.round(d)}m<div class="g"><div style="width:${Math.max(4, Math.min(100, 100 - d * 2))}%"></div></div><small>보스 ${Math.round(B.spd)} vs 나 ${G.moveSpeed().toFixed(0)}</small>`;
     } else bb.classList.add('hide');
     if (G.ui.liveRefresh) G.ui.liveRefresh();
+  };
+  UI.net = st => { UI.netState = st; };
+  // 하단 가방(인벤토리)
+  UI.bag = () => {
+    S = G.S(); const el = $('#bag'); if (!el) return;
+    const bag = S.bag || [];
+    el.classList.toggle('empty', !bag.length);
+    el.innerHTML = `<div class="bh">가방 ${bag.length}<small>로비에서 눌러 기지에 놓기</small></div><div class="bi">${bag.length ? bag.map((it, i) => {
+      const R = G.RAR[it.r];
+      const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<i class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></i>`;
+      return `<button data-i="${i}" style="--c:${R.c}">${pic}<span>${R.n}</span></button>`;
+    }).join('') : '<em>훔친 알이 여기 들어와요</em>'}</div>`;
+    el.querySelectorAll('.bi button').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (G.P.z > 0) { UI.toast('로비로 돌아와서 기지에 놓을 수 있어요', '#ffb020'); return; }
+      G.placeFromBag(+b.dataset.i);
+    });
   };
   UI.shake = d => { G.shakeT = Math.max(G.shakeT || 0, d); };
   UI.zone = (zi) => {
@@ -217,7 +231,8 @@
     const render = () => {
       S = G.S();
       let h = `${money()}<p class="hint">알·펫을 눌러 특성을 발라 보세요. 특성은 상점에서 사요.</p>`;
-      S.slots.forEach((it, k) => { h += it ? `<div class="sel ${sel === k ? 'on' : ''}" data-k="${k}">${itemRow(it, k)}</div>` : `<div class="row empty">빈 자리 ${k + 1}</div>`; });
+      S.slots.forEach((it, k) => { h += it ? `<div class="sel ${sel === k ? 'on' : ''}" data-k="${k}">${itemRow(it, k, `<button class="buy tobag" data-k="${k}">가방으로</button>`)}</div>` : `<div class="row empty">빈 자리 ${k + 1}</div>`; });
+      if ((S.bag || []).length) h += `<button class="ghost" id="placeAll">가방의 알 ${S.bag.length}개 기지에 놓기</button>`;
       if (sel >= 0 && S.slots[sel]) {
         h += `<div class="traitpick"><h4>${esc(G.itemName(S.slots[sel]))}에 바를 특성</h4><div class="grid">`;
         G.TRAITS.forEach((T, i) => { h += `<button class="tp" data-i="${i}" ${S.inv[i] <= 0 ? 'disabled' : ''}>${traitChip(i)}<small>보유 ${S.inv[i]}</small></button>`; });
@@ -225,6 +240,8 @@
       }
       body().innerHTML = h;
       body().querySelectorAll('.sel').forEach(d => d.onclick = () => { sel = +d.dataset.k; render(); body().querySelector('.traitpick')?.scrollIntoView({ block: 'nearest' }); });
+      body().querySelectorAll('.tobag').forEach(b => b.onclick = e => { e.stopPropagation(); G.slotToBag(+b.dataset.k); sel = -1; render(); });
+      const pa = body().querySelector('#placeAll'); if (pa) pa.onclick = () => { while (S.bag.length && G.placeFromBag(0)); render(); };
       body().querySelectorAll('.tp').forEach(b => b.onclick = () => { const e = G.applyTrait(sel, +b.dataset.i); UI.toast(e || '특성을 발랐어요!', e ? '#ffb020' : '#7dffb0'); render(); });
       const gs = body().querySelector('#goShop'); if (gs) gs.onclick = () => UI.openShop('trait');
     };
@@ -237,46 +254,50 @@
     const render = () => {
       S = G.S();
       let h = `${money()}<p class="hint">판매하면 기지 자리가 비어요. 펫은 알보다 2배 비싸요.</p>`;
-      const any = S.slots.some(Boolean);
-      if (!any) h += '<div class="row empty">기지에 팔 것이 없어요. 알을 훔쳐 오세요!</div>';
+      const any = S.slots.some(Boolean) || S.bag.length > 0;
+      if (!any) h += '<div class="row empty">팔 것이 없어요. 알을 훔쳐 오세요!</div>';
+      if (S.bag.length) h += '<h4 class="sub">가방</h4>';
+      S.bag.forEach((it, i) => { h += itemRow(it, i, `<button class="buy" data-g="${i}">$${G.fmt(G.sellOf(it))}</button>`); });
+      if (S.slots.some(Boolean)) h += '<h4 class="sub">기지</h4>';
       S.slots.forEach((it, k) => { if (it) h += itemRow(it, k, `<button class="buy" data-k="${k}">$${G.fmt(G.sellOf(it))}</button>`); });
       if (any) h += `<button class="ghost" id="sellLow">일반·드문 전부 판매</button>`;
       body().innerHTML = h;
-      body().querySelectorAll('.buy').forEach(b => b.onclick = () => { const v = G.sellSlot(+b.dataset.k); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); });
+      body().querySelectorAll('.buy').forEach(b => b.onclick = () => { const v = b.dataset.g !== undefined ? G.sellBag(+b.dataset.g) : G.sellSlot(+b.dataset.k); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); });
       const sl = body().querySelector('#sellLow');
-      if (sl) sl.onclick = () => { let v = 0; S.slots.forEach((it, k) => { if (it && it.r <= 1) v += G.sellSlot(k); }); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); };
+      if (sl) sl.onclick = () => { let v = 0; S.slots.forEach((it, k) => { if (it && it.r <= 1) v += G.sellSlot(k); }); for (let i = S.bag.length - 1; i >= 0; i--) if (S.bag[i].r <= 1) v += G.sellBag(i); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); };
     };
     render();
   };
 
-  // 퓨즈
+  // 퓨즈 (기지 + 가방에서 고르기, 결과는 가방으로)
   UI.openFuse = () => {
     open('퓨즈 머신', '', 'fuse');
     let pick = [], busy = false;
     const render = () => {
       S = G.S();
-      const r0 = pick.length ? S.slots[pick[0]].r : -1;
-      let h = `<p class="hint">같은 등급 3개를 넣으면 <b>한 단계 높은 등급의 알</b>이 나와요. 지역은 가장 높은 것, 특성은 최대 3개까지 이어져요.</p>`;
-      h += `<div class="fslots">${[0, 1, 2].map(i => { const it = pick[i] !== undefined ? S.slots[pick[i]] : null; return `<div class="fs" style="--c:${it ? G.RAR[it.r].c : '#556'}">${it ? esc(G.itemName(it)) : '+'}</div>`; }).join('')}<div class="arrow">→</div><div class="fs out" style="--c:${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].c : '#556'}">${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].n + ' 알' : '?'}</div></div>`;
+      pick = pick.filter(r => G.getRef(r));
+      const r0 = pick.length ? G.getRef(pick[0]).r : -1;
+      let h = `<p class="hint">같은 등급 3개를 넣으면 <b>한 단계 높은 등급의 알</b>이 가방에 들어와요. 지역은 가장 높은 것, 특성은 최대 3개까지 이어져요.</p>`;
+      h += `<div class="fslots">${[0, 1, 2].map(i => { const it = pick[i] ? G.getRef(pick[i]) : null; return `<div class="fs" style="--c:${it ? G.RAR[it.r].c : '#556'}">${it ? esc(G.itemName(it)) : '+'}</div>`; }).join('')}<div class="arrow">→</div><div class="fs out" style="--c:${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].c : '#556'}">${r0 >= 0 && r0 < 7 ? G.RAR[r0 + 1].n + ' 알' : '?'}</div></div>`;
       h += `<button class="big" id="doFuse" ${pick.length === 3 && !busy ? '' : 'disabled'}>${busy ? '퓨즈 중…' : '퓨즈!'}</button>`;
-      S.slots.forEach((it, k) => {
-        if (!it) return;
-        const ok = it.r < 7 && (r0 < 0 || it.r === r0);
-        h += `<div class="sel ${pick.includes(k) ? 'on' : ''} ${ok ? '' : 'dim'}" data-k="${k}">${itemRow(it, k)}</div>`;
-      });
+      const row = (it, ref) => { const ok = it.r < 7 && (r0 < 0 || it.r === r0); return `<div class="sel ${pick.includes(ref) ? 'on' : ''} ${ok ? '' : 'dim'}" data-r="${ref}">${itemRow(it, 0)}</div>`; };
+      if (S.bag.length) h += '<h4 class="sub">가방</h4>';
+      S.bag.forEach((it, i) => { h += row(it, 'g' + i); });
+      if (S.slots.some(Boolean)) h += '<h4 class="sub">기지</h4>';
+      S.slots.forEach((it, k) => { if (it) h += row(it, 'b' + k); });
       body().innerHTML = h;
       body().querySelectorAll('.sel').forEach(d => d.onclick = () => {
         if (busy) return;
-        const k = +d.dataset.k, it = S.slots[k];
-        if (pick.includes(k)) pick = pick.filter(q => q !== k);
-        else if (pick.length < 3 && it.r < 7 && (r0 < 0 || it.r === r0)) pick.push(k);
+        const ref = d.dataset.r, it = G.getRef(ref);
+        if (pick.includes(ref)) pick = pick.filter(q => q !== ref);
+        else if (pick.length < 3 && it.r < 7 && (r0 < 0 || it.r === r0)) pick.push(ref);
         render();
       });
       body().querySelector('#doFuse').onclick = async () => {
         busy = true; render();
         const it = await G.fuse(pick);
         busy = false; pick = [];
-        if (it) UI.popup('퓨즈 성공!', `${esc(G.itemName(it))}이(가) 기지에 들어갔어요`, G.RAR[it.r].c);
+        if (it) UI.popup('퓨즈 성공!', `${esc(G.itemName(it))}이(가) 가방에 들어갔어요`, G.RAR[it.r].c);
         if ($('#modalBg').classList.contains('show') && $('#modal').classList.contains('fuse')) render();
       };
     };
@@ -304,7 +325,7 @@
       <div class="f">소리 <div class="seg"><button id="snd" class="${muted ? '' : 'on'}">${muted ? '꺼짐' : '켜짐'}</button></div></div>
       <div class="f">이어하기 코드 <code>${esc(S.id)}</code><small>다른 기기에서 이 코드를 넣으면 이어서 할 수 있어요</small></div>
       <label class="f">코드로 불러오기<input id="code" placeholder="코드 붙여넣기"></label><button class="ghost" id="loadCode">불러오기</button>
-      <p class="hint">조작: WASD/방향키 이동 · 스페이스 점프 · E 행동 · Q 잠금 · 마우스 드래그 시점 · 휠 확대<br>태블릿: 왼쪽 화면 드래그 이동 · 오른쪽 드래그 시점 · 두 손가락 확대</p>
+      <p class="hint">조작: WASD/방향키 이동 · 스페이스 점프 · E 행동 · 마우스 드래그 시점 · 휠 확대<br>태블릿: 왼쪽 화면 드래그 이동 · 오른쪽 드래그 시점 · 두 손가락 확대</p>
       <button class="danger" id="reset">처음부터 다시 하기</button>`, 'set');
     $('#nick').onchange = e => { S.name = e.target.value.trim().slice(0, 16) || S.name; G.saveNow(); UI.toast('닉네임 변경!', '#7dffb0'); };
     body().querySelectorAll('[data-q]').forEach(b => b.onclick = () => { G.ls.set('egg_q', b.dataset.q); G.saveNow(); location.reload(); });

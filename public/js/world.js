@@ -118,7 +118,7 @@
   function buildBases(scene) {
     BASE_POS.forEach(([bx, bz], i) => {
       const side = bx < 0 ? 1 : -1; // 열린 방향 (+x 또는 -x)
-      const col = i === 0 ? '#3b82f6' : G.BOT_COLORS[i - 1];
+      const col = ['#3b82f6', '#ff8fab', '#ffb020', '#38bdf8', '#a78bfa', '#4ade80'][i];
       const grp = new T.Group(); scene.add(grp);
       const floor = new T.Mesh(M.geo.box, new T.MeshStandardMaterial({ map: M.noiseTex(M.shade(col, 0.55), 8, [3, 4], true), roughness: 0.7 }));
       floor.scale.set(18, 0.3, 22); floor.position.set(bx, 0.15, bz); floor.receiveShadow = true; grp.add(floor);
@@ -139,14 +139,21 @@
         const ring = new T.Mesh(M.geo.ring, M.glowMat(col, 0.7)); ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(3.2); ring.position.set(sx, 0.5, sz); grp.add(ring);
         slots.push({ x: sx, z: sz, obj: null, label: null });
       }
-      const name = i === 0 ? '내 기지' : G.BOT_NAMES[i - 1] + '의 기지';
-      const sign = M.signPlane(name, 10, 2.2, col, '#ffffff', 120);
+      const sign = M.signPlane('빈 기지', 10, 2.2, col, '#ffffff', 120);
       sign.position.set(bx - side * 8.6, 5.2, bz); sign.rotation.y = side * Math.PI / 2; grp.add(sign);
       const ibox = new T.Mesh(M.geo.box, wm); ibox.scale.set(0.4, 2.6, 10.6); ibox.position.set(bx - side * 8.85, 5.2, bz); grp.add(ibox);
       const incLabel = M.label([{ t: '$0/s', c: '#7dffb0' }], { s: 1.6 }); incLabel.position.set(bx - side * 6.5, 7.8, bz); grp.add(incLabel);
-      W.bases.push({ i, x: bx, z: bz, side, col, slots, laser, incLabel, grp, lockUntil: 0, items: [] });
+      W.bases.push({ i, x: bx, z: bz, side, col, slots, laser, incLabel, grp, sign, owner: '' });
     });
   }
+  W.setBaseOwner = (b, name, mine) => {
+    const txt = !name ? '빈 기지' : mine ? '내 기지 · ' + name : name + '의 기지';
+    if (b.owner === txt) return; b.owner = txt;
+    b.grp.remove(b.sign); b.sign.material.map.dispose();
+    b.sign = M.signPlane(txt, 10, 2.2, b.col, mine ? '#fff36a' : '#ffffff', txt.length > 9 ? 80 : 110);
+    b.sign.position.set(b.x - b.side * 8.6, 5.2, b.z); b.sign.rotation.y = b.side * Math.PI / 2; b.grp.add(b.sign);
+    if (!mine && !name) W.setBaseIncome(b, 0);
+  };
   W.inBase = (b, x, z, m = 0) => Math.abs(x - b.x) < 9 - m && Math.abs(z - b.z) < 11 - m;
   W.setBaseIncome = (b, v) => {
     if (b.incV === v) return; b.incV = v;
@@ -285,18 +292,7 @@
     sign.position.set(0, 11.8, z0 + 0.4); sign.rotation.y = Math.PI; grp.add(sign);
     const sign2 = sign.clone(); sign2.rotation.y = 0; sign2.position.z = z0 + 0.6; grp.add(sign2);
     // 장애물
-    if (zi >= 1) {
-      const nb = Math.min(1 + Math.floor(zi / 3), 4);
-      for (let k = 0; k < nb; k++) {
-        const hz = z0 + ZL * (k + 1) / (nb + 1);
-        const hg = new T.Group(); hg.position.set(0, 0, hz); grp.add(hg);
-        const post = new T.Mesh(M.geo.cyl, M.mat('#3a3a44', { m: 0.6, r: 0.4 })); post.scale.set(1.2, 2.4, 1.2); post.position.y = 1.2; post.castShadow = true; hg.add(post);
-        const arm = new T.Group(); arm.position.y = 1.0; hg.add(arm);
-        const bar = new T.Mesh(M.geo.cyl, M.mat('#ff3a3a', { e: '#ff1010', ei: 0.5, r: 0.3 })); bar.scale.set(0.7, 26, 0.7); bar.rotation.z = Math.PI / 2; bar.castShadow = true; arm.add(bar);
-        for (const sx of [-13, 13]) { const cap = new T.Mesh(M.geo.sph, M.mat('#ffd84a', { e: '#ffb000', ei: 0.6 })); cap.scale.setScalar(1.2); cap.position.x = sx; arm.add(cap); }
-        W.hazards.push({ type: 'bar', x: 0, z: hz, a: rnd() * 6, sp: (0.7 + zi * 0.09) * (k % 2 ? -1 : 1), arm, zone: zi });
-        W.circles.push({ x: 0, z: hz, r: 1.0 });
-      }
+    {
       if (zi >= 4) {
         const nr = Math.min(Math.floor((zi - 2) / 3), 3);
         for (let k = 0; k < nr; k++) {

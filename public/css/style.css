@@ -177,3 +177,16 @@ ol.rank { list-style: none; margin: 0; padding: 0; }
   #carry { bottom: 130px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .eggs i, #btnAct, #carry { animation: none; } }
+
+/* 하단 가방 */
+#bag { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 10; width: min(560px, calc(100vw - 340px)); min-width: 220px; background: var(--panel); border: 3px solid var(--edge); border-radius: 16px; padding: 4px 8px 6px; }
+#bag .bh { font-size: 14px; display: flex; gap: 8px; align-items: baseline; } #bag .bh small { color: #9aa3c0; font-size: 12px; }
+#bag .bi { display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; padding-bottom: 2px; }
+#bag .bi em { color: #7a85b0; font-style: normal; font-size: 13px; padding: 10px 4px; }
+#bag .bi button { flex: none; width: 58px; height: 64px; border-radius: 12px; border: 3px solid var(--c); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 35%, transparent), rgba(0,0,0,.35)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px; }
+#bag .bi button img { width: 40px; height: 40px; } #bag .bi button .eggpic { width: 26px; height: 34px; }
+#bag .bi button span { font-size: 11px; color: var(--c); text-shadow: 0 1px 0 #000; }
+#online { align-self: center; background: var(--panel); border: 3px solid var(--edge); border-radius: 12px; padding: 8px 10px; font-size: 14px; color: var(--mint); }
+h4.sub { margin: 12px 0 6px; color: var(--gold); }
+#carry { bottom: 112px; }
+@media (max-width: 700px) { #bag { width: calc(100vw - 230px); min-width: 140px; } #bag .bh small { display: none; } #carry { bottom: 100px; } }

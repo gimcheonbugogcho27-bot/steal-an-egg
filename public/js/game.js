@@ -8,14 +8,13 @@
   const cam = { yaw: Math.PI, pitch: 0.42, dist: 15, tx: 0, ty: 0, tz: 0 };
   const P = G.P = { x: 0, y: 0, z: -40, vy: 0, yaw: 0, ground: true, carry: null, steal: null, hitT: 0, mill: -1, moving: false, zone: -1, ctx: null, inv: 0 };
   let S; G.S = () => S;
-  let bots = []; G.bots = () => bots;
   let t = 0, lastSave = 0, lastCloud = 0, lastLabel = 0, lastHatch = 0, lastBoard = -100;
 
   // ---------- 저장 ----------
   function defSave() {
     return { v: 1, id: G.uid() + G.uid(), name: '알도둑' + Math.floor(100 + Math.random() * 900), money: 150, speed: 10,
       slots: Array(G.SLOTS).fill(null), inv: Array(G.TRAITS.length).fill(0), trails: Array(G.TRAILS.length).fill(false), trail: -1,
-      mills: G.MILLS.map((m, i) => i === 0), found: {}, lockUntil: 0, lockReady: 0, lastT: Date.now(), best: 0, steals: 0 };
+      mills: G.MILLS.map((m, i) => i === 0), found: {}, bag: [], lastT: Date.now(), best: 0, steals: 0 };
   }
   function fix(s) {
     const d = defSave();
@@ -59,7 +58,9 @@
     return v;
   }
   G.moveSpeed = moveSpeed;
-  const myBase = () => W.bases[0];
+  G.myBaseIdx = 0;
+  const myBase = () => W.bases[G.myBaseIdx];
+  G.myBase = myBase;
 
   // ---------- 시작 ----------
   G.start = async (nick) => {
@@ -73,14 +74,15 @@
     avatar = M.makeAvatar('#3b82f6', '#1e3a8a', '#3a2418', 0);
     scene.add(avatar);
     W.mills.forEach(m => W.setMillLabel(m, S.mills[m.i]));
-    initBots();
     refreshBase(myBase(), S.slots);
+    W.setBaseOwner(myBase(), S.name, true);
     // 오프라인 수익
     const off = Math.min((Date.now() - S.lastT) / 1000, 7200);
     if (off > 30 && totalIncome() > 0) { const g = totalIncome() * off * 0.5; S.money += g; G.ui.popup('오프라인 수익', `${Math.floor(off / 60)}분 동안 기지가 $${G.fmt(g)}를 벌었어요!`, '#7dffb0'); }
     P.x = 0; P.z = -40; P.yaw = 0;
     initInput();
     G.ui.init();
+    if (G.MP) G.MP.init();
     let last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
@@ -89,7 +91,7 @@
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
-    setTimeout(() => G.ui.toast('도로 끝으로 갈수록 희귀한 알! 알을 훔쳐 기지로 가져오세요', '#ffd84a'), 800);
+    setTimeout(() => G.ui.toast('도로 끝으로 갈수록 희귀한 알! 알을 훔쳐 로비까지 도망치면 가방에 들어와요', '#ffd84a'), 800);
     window.addEventListener('visibilitychange', () => { if (document.hidden) G.saveNow(); });
     window.addEventListener('pagehide', () => saveLocal());
   };
@@ -111,7 +113,7 @@
 
   // ---------- 입력 ----------
   function initInput() {
-    addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { input.jump = true; e.preventDefault(); } if (e.code === 'KeyE') G.action(); if (e.code === 'KeyQ') G.lockBase(); });
+    addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (e.code === 'Space') { input.jump = true; e.preventDefault(); } if (e.code === 'KeyE') G.action(); });
     addEventListener('keyup', e => { keys[e.code] = false; });
     const cv = renderer.domElement, joy = document.getElementById('joy'), knob = document.getElementById('knob');
     const ptr = new Map(); let joyId = null, joyX = 0, joyY = 0, pinch = 0;
@@ -149,131 +151,6 @@
   }
   G.jump = () => { input.jump = true; };
 
-  // ---------- 봇 ----------
-  function initBots() {
-    bots = G.BOT_NAMES.map((name, i) => {
-      const base = W.bases[i + 1];
-      const av = M.makeAvatar(G.BOT_COLORS[i], M.shade(G.BOT_COLORS[i], -0.45), ['#1a1a1a', '#f4d03f', '#7a3a1a', '#222', '#c0392b'][i], i % 2);
-      const tag = M.label([{ t: name, c: G.BOT_COLORS[i] }], { s: 0.9 }); tag.position.y = 5.2; av.add(tag);
-      scene.add(av);
-      const b = { i, name, base, av, x: base.x, z: base.z, yaw: 0, state: 'home', timer: 4 + i * 3, path: [], carry: null, carryObj: null, slots: [], steal: 0, lockT: 20 + Math.random() * 40, spd: 15 + i * 1.3, react: 0 };
-      const maxZ = Math.min(15, 2 + i * 3);
-      const n = 4 + Math.floor(Math.random() * 4);
-      for (let k = 0; k < n; k++) { const z = Math.floor(Math.random() * (maxZ + 1)); const r = G.rollRarity(z + 2); b.slots.push({ id: G.uid(), z, r, tr: Math.random() < 0.25 ? [Math.floor(Math.random() * 4)] : [], h: Math.random() < 0.7, t: Date.now() }); }
-      refreshBase(base, b.slots);
-      return b;
-    });
-  }
-  const entrance = (base, out = 3) => ({ x: base.x + base.side * (9 + out), z: base.z });
-  function botGo(b, pts, state) { b.path = pts; b.state = state; }
-  function botThink(b) {
-    const r = Math.random(), myItems = S.slots.filter(Boolean).length;
-    const locked = Date.now() < S.lockUntil;
-    if (r < 0.3 && myItems > 0 && !locked) {
-      G.ui.toast(`${b.name}이(가) 내 기지를 털러 와요! 잠금 버튼을 누르거나 붙잡으세요`, '#ff5a6a'); G.sfx('alarm');
-      const mb = myBase(), e = entrance(b.base), me = entrance(mb);
-      botGo(b, [e, { x: 0, z: (b.z + mb.z) / 2 }, me, { x: mb.x + mb.side * 2, z: mb.z }], 'raid');
-    } else if (r < 0.8) {
-      const maxZ = Math.min(15, 2 + b.i * 3);
-      const cand = W.peds.filter(p => p.item && p.zone <= maxZ);
-      if (!cand.length) { b.timer = 5; return; }
-      const ped = cand[Math.floor(Math.random() * cand.length)];
-      const e = entrance(b.base);
-      b.ped = ped;
-      botGo(b, [e, { x: Math.random() * 10 - 5, z: -2 }, { x: ped.x * 0.6, z: Math.max(2, ped.z - 6) }, { x: ped.x, z: ped.z - 1.8 }], 'road');
-    } else b.timer = 4 + Math.random() * 6;
-  }
-  function setBotCarry(b, item) {
-    if (b.carryObj) { b.av.userData.hold.remove(b.carryObj); b.carryObj = null; }
-    b.carry = item;
-    if (item) { b.carryObj = item.h ? M.makePet(item.z, item.r) : M.makeEgg(item.z, item.r); b.carryObj.scale.setScalar(0.7); b.av.userData.hold.add(b.carryObj); }
-  }
-  function botHome(b) {
-    const pts = [];
-    const inside = W.bases.find(bs => bs !== b.base && W.inBase(bs, b.x, b.z));
-    if (inside) pts.push(entrance(inside));
-    if (b.z > 0) pts.push({ x: Math.max(-8, Math.min(8, b.x)), z: -3 });
-    pts.push(entrance(b.base), { x: b.base.x + b.base.side * 3, z: b.base.z + (Math.random() * 8 - 4) });
-    botGo(b, pts, 'return');
-  }
-  function updateBots(dt) {
-    const now = Date.now();
-    for (const b of bots) {
-      // 봇 기지 잠금 주기
-      b.lockT -= dt;
-      if (b.lockT <= 0) { if (now < b.base.lockUntil) { b.lockT = 30 + Math.random() * 50; } else { b.base.lockUntil = now + 18000; b.lockT = 18; } }
-      b.base.laser.visible = now < b.base.lockUntil;
-      let moving = false, sp = b.spd;
-      if (b.state === 'chase') {
-        if (b.react > 0) b.react -= dt;
-        else if (!P.carry || P.carry.bot !== b) botHome(b);
-        else {
-          const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz);
-          sp = b.spd * 1.08;
-          if (d < 1.9) { // 잡힘!
-            const it = P.carry.item; dropCarry(); b.slots.push(it); refreshBase(b.base, b.slots);
-            knock(-dx / d, -dz / d, 14); G.ui.toast(`${b.name}에게 잡혔어요! 알을 빼앗겼어요`, '#ff5a6a'); G.sfx('hit'); botHome(b);
-          } else { b.x += dx / d * sp * dt; b.z += dz / d * sp * dt; b.yaw = Math.atan2(dx, dz); moving = true; }
-          if (P.z > 0) { botHome(b); G.ui.toast(`${b.name}을(를) 따돌렸어요!`, '#7dffb0'); }
-        }
-      } else if (b.steal > 0) {
-        b.steal -= dt;
-        if (b.steal <= 0) b.onSteal();
-      } else if (b.path.length) {
-        const tg = b.path[0], dx = tg.x - b.x, dz = tg.z - b.z, d = Math.hypot(dx, dz);
-        if (d < 0.6) {
-          b.path.shift();
-          if (!b.path.length) arrive(b);
-        } else { const s = Math.min(d, sp * dt); b.x += dx / d * s; b.z += dz / d * s; b.yaw = Math.atan2(dx, dz); moving = true; }
-      } else if (b.state === 'home') {
-        b.timer -= dt; if (b.timer <= 0) botThink(b);
-      }
-      // 봇이 내 물건을 들고 있을 때 터치하면 되찾기
-      if (b.carry && b.carry.mine && Math.hypot(P.x - b.x, P.z - b.z) < 2.2) {
-        const it = b.carry; it.mine = undefined; setBotCarry(b, null);
-        const k = S.slots.indexOf(null); if (k >= 0) S.slots[k] = it; refreshBase(myBase(), S.slots);
-        G.ui.toast(`${b.name}에게서 되찾았어요!`, '#7dffb0'); G.sfx('coin'); W.emit(b.x, 3, b.z, '#7dffb0', 30); botHome(b);
-      }
-      b.av.position.set(b.x, 0, b.z);
-      b.av.rotation.y += angDiff(b.av.rotation.y, b.yaw) * Math.min(1, dt * 12);
-      M.poseAvatar(b.av, b.steal > 0 ? 'steal' : moving ? 'run' : 'idle', dt, sp, t + b.i, b.steal > 0 ? 1 - b.steal / 0.8 : 0, !!b.carry);
-      if (b.carryObj) b.carryObj.rotation.y += dt * 2;
-    }
-  }
-  function arrive(b) {
-    if (b.state === 'road') {
-      const ped = b.ped;
-      if (ped && ped.item && Math.hypot(ped.x - b.x, ped.z - b.z) < 3.5) {
-        b.yaw = Math.atan2(ped.x - b.x, ped.z - b.z);
-        b.steal = 0.8;
-        b.onSteal = () => { if (ped.item) { const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, tr: [], h: false, t: Date.now() }; W.clearPed(ped); ped.wait = 6; setBotCarry(b, it); } botHome(b); };
-      } else botHome(b);
-    } else if (b.state === 'raid') {
-      const mb = myBase();
-      if (Date.now() < S.lockUntil) { G.ui.toast(`${b.name}이(가) 잠금에 막혀 돌아가요`, '#7dffb0'); botHome(b); return; }
-      const idx = S.slots.map((it, k) => it ? k : -1).filter(k => k >= 0);
-      if (!idx.length) { botHome(b); return; }
-      const k = idx.reduce((a, c) => G.incomeOf(S.slots[c]) > G.incomeOf(S.slots[a]) ? c : a, idx[0]);
-      const sl = mb.slots[k];
-      botGo(b, [{ x: sl.x, z: sl.z + 1.6 }], 'raid2');
-    } else if (b.state === 'raid2') {
-      b.steal = 0.8;
-      b.onSteal = () => {
-        if (Date.now() < S.lockUntil) { botHome(b); return; }
-        const mb = myBase();
-        let best = -1, bd = 1e9; S.slots.forEach((it, k) => { if (it) { const d = Math.hypot(mb.slots[k].x - b.x, mb.slots[k].z - b.z); if (d < bd) { bd = d; best = k; } } });
-        if (best >= 0 && bd < 4) { const it = S.slots[best]; S.slots[best] = null; it.mine = true; refreshBase(mb, S.slots); setBotCarry(b, it); G.ui.toast(`${b.name}이(가) 내 ${itemName(it)}을(를) 훔쳤어요! 쫓아가서 터치!`, '#ff5a6a'); G.sfx('alarm'); }
-        botHome(b);
-      };
-    } else if (b.state === 'return') {
-      if (b.carry) {
-        const it = b.carry; it.mine = undefined; setBotCarry(b, null);
-        if (b.slots.length >= G.SLOTS) { b.slots.sort((a, c) => G.incomeOf(c) - G.incomeOf(a)); b.slots.pop(); }
-        b.slots.push(it); refreshBase(b.base, b.slots);
-      }
-      b.state = 'home'; b.timer = 5 + Math.random() * 8;
-    }
-  }
   const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
   // ---------- 기지 표시 ----------
@@ -301,6 +178,7 @@
     W.setBaseIncome(base, inc);
   }
   G.refreshMyBase = () => refreshBase(myBase(), S.slots);
+  G.refreshBase = refreshBase;
 
   // ---------- 운반 ----------
   function setCarry(c) {
@@ -317,21 +195,31 @@
   };
   function knock(nx, nz, f) { P.kx = nx * f; P.kz = nz * f; P.vy = 9; P.ground = false; P.hitT = 0.6; }
 
-  function deposit() {
-    const k = S.slots.indexOf(null);
-    if (k < 0) { if (!P.fullWarn) { G.ui.toast('기지가 가득 찼어요! 판매하거나 퓨즈하세요', '#ffb020'); P.fullWarn = 1; } return; }
+  function toBag() {
     const c = P.carry; setCarry(null);
-    const it = c.item; it.id = it.id || G.uid(); it.t = it.t || Date.now(); it.tr = it.tr || [];
-    S.slots[k] = it;
-    if (c.bot) { c.bot.react = 0; botHome(c.bot); }
-    refreshBase(myBase(), S.slots);
-    const sl = myBase().slots[k];
-    W.emit(sl.x, 2, sl.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
-    S.steals++;
-    G.ui.toast(`${itemName(it)} 획득! +$${G.fmt(G.incomeOf(it))}/s`, G.RAR[it.r].c);
-    if (it.h) discover(it);
-    saveLocal();
+    const it = c.item; it.id = it.id || G.uid(); it.tr = it.tr || []; it.t = 0;
+    S.bag.push(it); S.steals++;
+    W.emit(P.x, 2.5, P.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
+    G.ui.toast(`${itemName(it)} 가방에 넣었어요! 아래 가방을 눌러 기지에 놓으세요`, G.RAR[it.r].c);
+    G.ui.bag(); saveLocal();
   }
+  // 가방 → 기지
+  G.placeFromBag = i => {
+    const k = S.slots.indexOf(null);
+    if (k < 0) { G.ui.toast('기지가 가득 찼어요! 판매하거나 퓨즈하세요', '#ffb020'); G.sfx('no'); return false; }
+    const it = S.bag.splice(i, 1)[0]; if (!it) return false;
+    if (!it.h) it.t = Date.now();
+    S.slots[k] = it; refreshBase(myBase(), S.slots);
+    const sl = myBase().slots[k]; W.emit(sl.x, 2, sl.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
+    G.ui.toast(`${itemName(it)} 기지에 놓았어요! +$${G.fmt(G.incomeOf(it))}/s`, G.RAR[it.r].c);
+    G.ui.bag(); saveLocal(); if (G.MP) G.MP.sendBase();
+    return true;
+  };
+  // 기지 → 가방 (부화 중인 알은 타이머 초기화)
+  G.slotToBag = k => {
+    const it = S.slots[k]; if (!it) return;
+    S.slots[k] = null; S.bag.push(it); refreshBase(myBase(), S.slots); G.ui.bag(); saveLocal(); if (G.MP) G.MP.sendBase();
+  };
   function discover(it) {
     const key = it.z + '-' + it.r;
     if (S.found[key]) return;
@@ -345,7 +233,7 @@
   // ---------- 행동 버튼 ----------
   G.action = () => {
     const c = P.ctx; if (!c || P.steal || P.hitT > 0) return;
-    if (c.kind === 'ped' || c.kind === 'botslot') {
+    if (c.kind === 'ped') {
       P.steal = { t: 0, dur: 0.75, c };
       P.yaw = Math.atan2(c.x - P.x, c.z - P.z);
       G.sfx('grab');
@@ -360,29 +248,13 @@
     }
   };
   function finishSteal(c) {
-    if (c.kind === 'ped') {
-      const ped = c.ped; if (!ped.item) return;
-      const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, tr: [], h: false, t: 0 };
-      W.clearPed(ped); ped.wait = 6;
-      setCarry({ item: it, src: 'ped' });
-      G.Boss.wake(ped.zone);
-      if (it.r >= 4) G.ui.toast(`${G.RAR[it.r].n} 알을 훔쳤다! 장애물 조심!`, G.RAR[it.r].c);
-    } else {
-      const b = c.bot; const k = b.slots.indexOf(c.it); if (k < 0) return;
-      b.slots.splice(k, 1); refreshBase(b.base, b.slots);
-      const it = c.it; it.t = it.h ? it.t : Date.now();
-      setCarry({ item: it, src: 'bot', bot: b });
-      if (b.state === 'home' || b.path.length === 0) { b.state = 'chase'; b.path = []; b.react = 1.1; b.steal = 0; }
-      G.ui.toast(`${b.name}이(가) 쫓아와요! 내 기지로 도망치세요!`, '#ff5a6a'); G.sfx('alarm');
-    }
-    P.fullWarn = 0;
+    const ped = c.ped; if (!ped.item) return;
+    const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, tr: [], h: false, t: 0 };
+    W.clearPed(ped); ped.wait = 6;
+    setCarry({ item: it, src: 'ped' });
+    G.Boss.wake(ped.zone);
+    if (G.MP) G.MP.fx({ k: 'steal', r: it.r });
   }
-  G.lockBase = () => {
-    const now = Date.now();
-    if (now < S.lockReady) { G.ui.toast(`잠금 재사용까지 ${Math.ceil((S.lockReady - now) / 1000)}초`, '#ffb020'); return; }
-    S.lockUntil = now + 45000; S.lockReady = now + 90000;
-    G.ui.toast('기지 잠금! 45초 동안 아무도 못 들어와요', '#7dd3fc'); G.sfx('lock');
-  };
 
   // ---------- 매 프레임 ----------
   const v3 = new T.Vector3();
@@ -408,15 +280,13 @@
     if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; }
     if (P.hitT > 0) P.hitT -= dt;
     W.collide(P, oldZ);
-    // 잠긴 봇 기지 밀어내기
-    for (const b of W.bases) if (b.i > 0 && now < b.lockUntil && W.inBase(b, P.x, P.z, -0.5)) { P.x = b.x + b.side * 10.2; G.ui.toastOnce('locked', '레이저 잠금 중! 잠시 후 다시 오세요', '#ff5a6a'); }
     // 장애물
     if (P.z > 0 && P.hitT <= 0) {
       const h = W.hitHazard(P.x, P.y, P.z);
       if (h) {
         const away = Math.sign(P.x - h.h.x) || 1;
         knock(away * 0.6, -0.8, 16); G.sfx('hit'); W.emit(P.x, 2, P.z, '#ffffff', 25);
-        if (P.carry) { const c = dropCarry(); G.ui.toast('장애물에 맞아 알을 떨어뜨렸어요!', '#ff5a6a'); if (c.bot) { c.bot.slots.push(c.item); refreshBase(c.bot.base, c.bot.slots); botHome(c.bot); } }
+        if (P.carry) { dropCarry(); G.ui.toast('장애물에 맞아 알을 떨어뜨렸어요!', '#ff5a6a'); }
       }
     }
     // 훔치기 진행
@@ -424,8 +294,8 @@
       P.steal.t += dt;
       if (P.steal.t >= P.steal.dur) { const c = P.steal.c; P.steal = null; finishSteal(c); }
     }
-    // 기지 입금
-    if (P.carry && W.inBase(myBase(), P.x, P.z, 0.5)) deposit();
+    // 로비에 들어오면 가방으로 (보스도 더 못 쫓아옴)
+    if (P.carry && P.z < -1) toBag();
     // 러닝머신
     P.mill = -1;
     for (const m of W.mills) if (Math.abs(P.x - m.x) < 1.3 && Math.abs(P.z - m.z) < 3 && P.y < 0.5) { P.mill = m.i; break; }
@@ -443,15 +313,12 @@
           it.h = true; refreshBase(myBase(), S.slots);
           const sl = myBase().slots[k]; W.emit(sl.x, 1.5, sl.z, it.r >= 6 ? 'rainbow' : G.RAR[it.r].c, 70, 11); G.sfx('hatch');
           G.ui.toast(`부화! ${G.petName(it.z, it.r)}`, G.RAR[it.r].c);
-          discover(it);
+          discover(it); if (G.MP) G.MP.sendBase();
         }
       });
-      for (const b of bots) b.slots.forEach(it => { if (!it.h && now >= it.t + G.RAR[it.r].hatch * 1000) { it.h = true; refreshBase(b.base, b.slots); } });
     }
-    // 내 기지 잠금 표시
-    myBase().laser.visible = now < S.lockUntil;
-    updateBots(dt);
     G.Boss.update(dt, t, P);
+    if (G.MP) G.MP.update(dt, t, mode0());
     // 아바타
     avatar.position.set(P.x, P.y, P.z);
     avatar.rotation.y += angDiff(avatar.rotation.y, P.yaw) * Math.min(1, dt * 14);
@@ -486,21 +353,18 @@
     if (t - lastBoard > 40) { lastBoard = t; G.cloud.top().then(rows => { if (rows.length) W.drawBoard(rows); }); }
   }
 
+  function mode0() { return P.steal ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle'; }
+  G.avatar = () => avatar;
   function findCtx() {
     if (P.steal) return null;
     if (!P.carry) {
       let best = null, bd = 3;
       if (P.z > 0) for (const p of W.peds) { if (!p.item) continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = { kind: 'ped', ped: p, x: p.x, z: p.z, label: `${G.RAR[p.item.r].n} 알 훔치기` }; } }
       if (best) return best;
-      for (const b of bots) {
-        if (!W.inBase(b.base, P.x, P.z) || Date.now() < b.base.lockUntil) continue;
-        b.base.slots.forEach((sl, k) => { const it = b.slots[k]; if (!it) return; const d = Math.hypot(sl.x - P.x, sl.z - P.z); if (d < 2.8 && d < bd) { bd = d; best = { kind: 'botslot', bot: b, it, x: sl.x, z: sl.z, label: `${itemName(it)} 훔치기` }; } });
-        if (best) return best;
-      }
     }
     if (P.mill >= 0 && !S.mills[P.mill]) { const m = W.mills[P.mill]; return { kind: 'mill', i: P.mill, x: m.x, z: m.z, label: `Lv.${P.mill + 1} 해금 $${G.fmt(G.MILLS[P.mill].cost)}` }; }
     for (const it of W.interact) if (Math.hypot(it.x - P.x, it.z - P.z) < it.r) return { kind: it.kind, label: it.label };
-    if (W.inBase(myBase(), P.x, P.z)) return { kind: 'base', label: '기지 관리 (특성 바르기)' };
+    if (W.inBase(myBase(), P.x, P.z)) return { kind: 'base', label: '기지 관리' };
     return null;
   }
 
@@ -535,18 +399,23 @@
     const sl = myBase().slots[slot]; W.emit(sl.x, 1.5, sl.z, G.TRAITS[ti].c === 'rainbow' ? 'rainbow' : G.TRAITS[ti].c, 60); G.sfx('buy');
     return '';
   };
-  G.sellSlot = k => { const it = S.slots[k]; if (!it) return 0; const v = G.sellOf(it); S.money += v; S.slots[k] = null; refreshBase(myBase(), S.slots); G.sfx('coin'); W.emit(15, 3, -30, '#ffd84a', 30); return v; };
-  G.fuse = (ks) => new Promise(res => {
-    const its = ks.map(k => S.slots[k]);
+  G.sellBag = i => { const it = S.bag[i]; if (!it) return 0; const v = G.sellOf(it); S.money += v; S.bag.splice(i, 1); G.ui.bag(); G.sfx('coin'); W.emit(15, 3, -30, '#ffd84a', 30); return v; };
+  G.sellSlot = k => { const it = S.slots[k]; if (!it) return 0; const v = G.sellOf(it); S.money += v; S.slots[k] = null; refreshBase(myBase(), S.slots); if (G.MP) G.MP.sendBase(); G.sfx('coin'); W.emit(15, 3, -30, '#ffd84a', 30); return v; };
+  // ref: 'b3' = 기지 3번, 'g2' = 가방 2번
+  G.getRef = ref => ref[0] === 'b' ? S.slots[+ref.slice(1)] : S.bag[+ref.slice(1)];
+  G.fuse = (refs) => new Promise(res => {
+    const its = refs.map(G.getRef);
     if (its.length !== 3 || its.some(i => !i) || new Set(its.map(i => i.r)).size !== 1 || its[0].r >= 7) return res(null);
-    ks.forEach(k => S.slots[k] = null); refreshBase(myBase(), S.slots);
+    refs.filter(r => r[0] === 'b').forEach(r => S.slots[+r.slice(1)] = null);
+    S.bag = S.bag.filter(it => !its.includes(it));
+    refreshBase(myBase(), S.slots); G.ui.bag();
     W.fuseBusy = true; G.sfx('fuse');
     setTimeout(() => {
       W.fuseBusy = false;
       const z = Math.max(...its.map(i => i.z)), r = its[0].r + 1;
       const tr = [...new Set(its.flatMap(i => i.tr))].slice(0, 3);
-      const it = { id: G.uid(), z, r, tr, h: false, t: Date.now() };
-      S.slots[ks[0]] = it; refreshBase(myBase(), S.slots);
+      const it = { id: G.uid(), z, r, tr, h: false, t: 0 };
+      S.bag.push(it); G.ui.bag(); saveLocal();
       W.emit(-15, 4, -30, G.RAR[r].c, 80, 12); G.sfx('discover');
       res(it);
     }, 2600);

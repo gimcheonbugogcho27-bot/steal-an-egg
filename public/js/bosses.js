@@ -155,6 +155,7 @@
       const u = b.m.userData;
       let moving = false, sp = b.spd;
       if (b.state === 'roar') {
+        if (!P.carry || P.carry.src !== 'ped') { B.calm(); continue; }
         b.roar -= dt; b.yaw = Math.atan2(P.x - b.x, P.z - b.zz);
         u.body.position.y = (u.body.userData.float ? 2.2 : 0) + Math.abs(Math.sin(t * 30)) * 0.25;
         if (b.roar <= 0) b.state = 'chase';

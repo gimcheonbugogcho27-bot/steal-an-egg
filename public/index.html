@@ -16,7 +16,7 @@
   <div class="tbox">
     <div class="eggs"><i style="--c:#c9d1d9"></i><i style="--c:#38bdf8"></i><i style="--c:#fbbf24"></i><i style="--c:#c084fc"></i><i style="--c:#ff3860"></i><i style="--c:#2ef2d6"></i><i style="--c:#fff3b0"></i></div>
     <h1>STEAL AN EGG<small>알을 훔쳐라</small></h1>
-    <p>16개 지역 끝까지 달려 희귀한 알을 훔치고, 기지에서 부화시켜 최강의 알 도둑이 되세요!</p>
+    <p>희귀한 알을 훔쳐 보스를 피해 로비까지 달려오세요! 친구들과 같은 세상에서 함께 놀아요.</p>
     <input id="nickIn" maxlength="16" placeholder="닉네임">
     <button id="play">플레이</button>
     <div id="loadMsg">3D 엔진 불러오는 중…</div>
@@ -30,7 +30,7 @@
     <div class="st speed"><span>속도</span><b id="spd">10</b></div>
   </div>
   <div class="zonebox"><div id="zoneName">로비</div><div id="track"></div></div>
-  <div class="tr"><button id="btnRank">랭킹</button><button id="btnSet">설정</button></div>
+  <div class="tr"><span id="online">연결 중…</span><button id="btnRank">랭킹</button><button id="btnSet">설정</button></div>
 </div>
 <div id="side" class="hide">
   <button id="btnShop" class="sb shop"><i class="ic-cart"></i>상점</button>
@@ -42,6 +42,7 @@
 <div id="floats"></div>
 <div id="carry" class="hide"></div>
 <div id="bossBar" class="hide"></div>
+<div id="bag" class="empty"></div>
 <div id="popup"></div>
 
 <div id="ctrl" class="hide">
@@ -49,7 +50,6 @@
   <div class="joyhint">여기를 드래그해 이동</div>
   <button id="btnAct" class="off"><span>행동</span></button>
   <button id="btnJump"><span>점프</span></button>
-  <button id="btnLock"><span>기지 잠금</span></button>
 </div>
 
 <div id="modalBg"><div id="modal" class="modal"></div></div>
@@ -60,6 +60,8 @@
 <script src="js/models.js"></script>
 <script src="js/world.js"></script>
 <script src="js/bosses.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/mp.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 <script>
