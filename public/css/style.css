@@ -289,3 +289,5 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 #btnUp { right: max(26px, env(safe-area-inset-right)); bottom: 236px; }
 #btnDown { right: calc(max(26px, env(safe-area-inset-right)) + 76px); bottom: 236px; }
 body.flying .flyb { display: grid; }
+
+body.flying #btnJump { display: none; }
