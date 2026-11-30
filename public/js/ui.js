@@ -237,7 +237,7 @@
     const pp = it.p || 0, boost = G.isNight(now) ? G.NIGHT.boost : 1;
     const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / R.hatch * 100)}%"></div><span>${it.t ? `부화 ${Math.max(0, Math.ceil((R.hatch - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : '기지에 놓으면 부화 시작'}</span></div>`;
     const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<div class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></div>`;
-    return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · $${G.fmt(G.incomeOf(it))}/s</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
+    return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · ${G.incomeText(it)}</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
   };
   UI.openBase = () => {
     open('기지 관리', '', 'base');

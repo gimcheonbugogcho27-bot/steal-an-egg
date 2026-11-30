@@ -103,7 +103,10 @@ G.BOT_COLORS = ['#ff8fab', '#ffb020', '#facc15', '#38bdf8', '#fb923c'];
 
 G.zoneMult = z => Math.pow(1.7, z);
 G.traitMult = tr => (tr || []).reduce((m, t) => m * G.TRAITS[t].m, 1);
-G.incomeOf = it => G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.h ? 1 : 0.35);
+// 부화 전 알은 돈을 벌지 않음
+G.fullIncome = it => G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr);
+G.incomeOf = it => it.h ? G.fullIncome(it) : 0;
+G.incomeText = it => it.h ? '$' + G.fmt(G.fullIncome(it)) + '/s' : '부화하면 $' + G.fmt(G.fullIncome(it)) + '/s';
 G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.h ? 80 : 40));
 G.petName = (z, r) => G.ZONES[z].pets[r];
 

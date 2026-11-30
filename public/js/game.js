@@ -172,7 +172,7 @@
       o.position.set(sl.x, 0.5, sl.z); o.rotation.y = base.side * Math.PI / 2;
       base.grp.add(o); sl.obj = o;
       const R = G.RAR[it.r];
-      sl.label = M.label([{ t: itemName(it), c: R.c }, { t: '$' + G.fmt(G.incomeOf(it)) + '/s', c: '#7dffb0' }], { s: 0.62, fs: 40 });
+      sl.label = M.label([{ t: itemName(it), c: R.c }, { t: G.incomeText(it), c: it.h ? '#7dffb0' : '#c8d4ff' }], { s: 0.62, fs: 40 });
       sl.label.position.set(sl.x, it.h ? 3.6 : 3.0, sl.z); base.grp.add(sl.label);
       sl.it = it;
     });
@@ -213,7 +213,7 @@
     if (!it.h) { it.t = Date.now(); it.p = it.p || 0; }
     S.slots[k] = it; refreshBase(myBase(), S.slots);
     const sl = myBase().slots[k]; W.emit(sl.x, 2, sl.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
-    G.ui.toast(`${itemName(it)} 기지에 놓았어요! +$${G.fmt(G.incomeOf(it))}/s`, G.RAR[it.r].c);
+    G.ui.toast(`${itemName(it)} 기지에 놓았어요! ${it.h ? '+' + G.incomeText(it) : '부화하면 돈을 벌어요'}`, G.RAR[it.r].c);
     G.ui.bag(); saveLocal(); if (G.MP) G.MP.sendBase();
     return true;
   };
@@ -331,7 +331,7 @@
     avatar.rotation.y += angDiff(avatar.rotation.y, P.yaw) * Math.min(1, dt * 14);
     const mode = P.steal ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle';
     M.poseAvatar(avatar, mode, dt, mode === 'mill' ? 40 : spd, t, P.steal ? P.steal.t / P.steal.dur : 0, !!P.carry);
-    if (P.carry && P.carry.obj) { P.carry.obj.rotation.y += dt * 2; P.carry.obj.position.y = -0.2 + Math.sin(t * 6) * 0.06; }
+    if (P.carry && P.carry.obj) { if (P.carry.obj.userData.anim) M.animPet(P.carry.obj, t); P.carry.obj.rotation.y += dt * 2; P.carry.obj.position.y = -0.2 + Math.sin(t * 6) * 0.06; }
     if (P.steal && P.steal.c.kind === 'ped' && P.steal.c.ped.obj) { const k = P.steal.t / P.steal.dur; P.steal.c.ped.obj.position.y = 1 + k * 1.5; }
     updateTrail(dt);
     // 기지 오브젝트 애니메이션
@@ -339,7 +339,7 @@
       if (!sl.obj || !base.grp.visible) return;
       const it = sl.it, u = sl.obj.userData;
       if (it && !it.h) { const prog = Math.min(1, (it.p || 0) / G.RAR[it.r].hatch); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
-      else if (u.inner) { u.inner.position.y = Math.abs(Math.sin(t * 2.4 + sl.z)) * 0.25; u.inner.children.forEach(c => { if (c.userData.wing) c.rotation.z = c.userData.wing * (0.6 + Math.sin(t * 10) * 0.35); }); }
+      else if (u.inner) M.animPet(sl.obj, t + sl.x * 0.7 + sl.z * 0.3);
       if (u.tfx) u.tfx.children.forEach(r => r.rotation.z += dt * r.userData.spin);
       if (u.aura) u.aura.material.opacity = 0.5 + Math.sin(t * 3) * 0.25;
     });
