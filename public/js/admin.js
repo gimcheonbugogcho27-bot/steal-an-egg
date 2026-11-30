@@ -5,7 +5,7 @@
   G.fly = false; G.noclip = false;
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const LABEL = { money: '돈 지급', double: '돈 2배', speed: '속도 설정', trait: '변이 지급', egg: '알 지급' };
+  const LABEL = { money: '돈 지급', double: '돈 2배', speed: '속도 설정', trait: '변이 지급', egg: '알 지급', hatch: '알 즉시 부화' };
 
   function makeEgg(z, r, sz, tr) {
     return { id: G.uid(), z, r, sz, tr: tr || [], h: false, t: 0, p: 0 };
@@ -23,6 +23,10 @@
         const z = +c.z | 0, r = +c.r | 0;
         if (!G.ZONES[z] || !G.RAR[r]) return;
         S.bag.push(makeEgg(z, r, Math.min(3, Math.max(0.6, +c.sz || 1))));
+        break;
+      }
+      case 'hatch': {
+        (S.slots || []).forEach(it => { if (it && !it.h) it.p = G.hatchTime(it); });
         break;
       }
       default: return;
@@ -80,6 +84,7 @@
           <div class="seg">
             <button id="admMe2">돈 2배</button>
             <button id="admSpeedMax">속도 100만</button>
+            <button id="admHatch">내 알 즉시 부화</button>
           </div>
         </div>
         <div class="f">이동 기능 (내 기기)
@@ -97,17 +102,20 @@
     $('#admRun').onclick = () => {
       const cmd = val('#admCmd');
       const c = { cmd, n: +val('#admN') || 0, ti: +val('#admTi'), z: +val('#admZ'), r: +val('#admR'), sz: +val('#admSz') || 1 };
-      if (cmd === 'double') c.cmd = 'double';
-      send(val('#admTo'), c);
+            send(val('#admTo'), c);
       G.ui.bag && G.ui.bag();
     };
     $('#admMe2').onclick = () => send('me', { cmd: 'double' });
+    $('#admHatch').onclick = () => send('me', { cmd: 'hatch' });
     $('#admSpeedMax').onclick = () => send('me', { cmd: 'speed', n: 1e6 });
     $('#admFly').onclick = () => { G.fly = !G.fly; A.panel(); };
     $('#admNoclip').onclick = () => { G.noclip = !G.noclip; A.panel(); };
     $('#admRefresh').onclick = () => A.panel();
   };
 
-  // 설정 창의 관리자 버튼
-  G.Admin.bindButton = () => { const b = document.getElementById('admOpen'); if (b) b.onclick = () => A.open(); };
+  // 화면 구석의 관리자 버튼 (설정 밖)
+  const fab = document.createElement('button');
+  fab.id = 'btnAdmin'; fab.textContent = '관리자'; fab.title = '선생님 전용';
+  fab.onclick = () => A.open();
+  document.body.appendChild(fab);
 })();

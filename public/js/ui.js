@@ -411,7 +411,6 @@
       <div class="f">소리 <div class="seg"><button id="snd" class="${muted ? '' : 'on'}">${muted ? '꺼짐' : '켜짐'}</button></div></div>
       <label class="f">반 코드 (같은 코드끼리만 만나요)<input id="roomIn" maxlength="12" placeholder="예: 4-4" value="${esc(G.room)}"></label><button class="ghost" id="roomSet">반 바꾸기 (다시 시작돼요)</button>
       <button class="ghost" id="tutAgain">튜토리얼 다시 보기</button>
-      <button class="ghost" id="admOpen">관리자 (선생님)</button>
       <div class="f">이어하기 코드 <code>${esc(S.id)}</code><small>다른 기기에서 이 코드를 넣으면 이어서 할 수 있어요</small></div>
       <label class="f">코드로 불러오기<input id="code" placeholder="코드 붙여넣기"></label><button class="ghost" id="loadCode">불러오기</button>
       <p class="hint">조작: WASD/방향키 이동 · 스페이스 점프 · E 행동 · 마우스 드래그 시점 · 휠 확대<br>태블릿: 왼쪽 화면 드래그 이동 · 오른쪽 드래그 시점 · 두 손가락 확대</p>
@@ -422,7 +421,6 @@
     $('#loadCode').onclick = async () => { const ok = await G.importCode($('#code').value); if (!ok) UI.toast('코드를 찾을 수 없어요', '#ff5a6a'); };
     $('#roomSet').onclick = () => { G.ls.set('egg_room', G.cleanRoom($('#roomIn').value)); G.saveNow(); location.reload(); };
     $('#tutAgain').onclick = () => { G.Tut.restart(); UI.close(); };
-    if (G.Admin) G.Admin.bindButton();
     let armed = false;
     $('#reset').onclick = e => { if (!armed) { armed = true; e.target.textContent = '정말요? 한 번 더 누르면 초기화'; return; } G.resetSave(); };
   };

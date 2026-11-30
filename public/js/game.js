@@ -281,6 +281,7 @@
   G.action = () => {
     const c = P.ctx; if (!c || P.steal || P.hitT > 0) return;
     if (c.kind === 'ped' || c.kind === 'drop') {
+      if (G.isNight(Date.now())) { G.ui.toast('밤에는 알을 훔칠 수 없어요. 아침이 올 때까지 기다리세요', '#ffb020'); G.sfx('no'); return; }
       P.steal = { t: 0, dur: 0.75, c, claimT: Date.now() };
       P.yaw = Math.atan2(c.x - P.x, c.z - P.z);
       G.sfx('grab');
