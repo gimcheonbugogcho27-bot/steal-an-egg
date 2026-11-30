@@ -116,7 +116,7 @@
   // 모바일 상승/하강 버튼 (비행 중에만 보임)
   const holdBtn = (id, key) => {
     const el = document.getElementById(id); if (!el) return;
-    const on = e => { e.preventDefault(); G[key] = true; };
+    const on = e => { e.preventDefault(); e.stopPropagation(); G[key] = true; el.setPointerCapture && el.setPointerCapture(e.pointerId); };
     const off = () => { G[key] = false; };
     el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
     el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
