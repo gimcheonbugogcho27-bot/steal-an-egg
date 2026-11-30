@@ -248,3 +248,8 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 #hatchFx .hinfo { font-size: 18px; margin-top: 4px; } #hatchFx .hbonus { margin-top: 8px; font-size: 18px; color: #ffd84a; } #hatchFx .heq { margin-top: 6px; color: #b8c4ee; font-size: 15px; }
 #hatchFx .tap { align-self: end; margin-bottom: 28px; color: #b8c4ee; opacity: 0; animation: raysIn .4s ease 2s forwards; }
 @media (prefers-reduced-motion: reduce) { #hatchFx .rays { animation: raysIn .3s forwards; } }
+/* 부화 연출 레이아웃 보정: 빛줄기·섬광은 화면 가운데 절대 위치 */
+#hatchFx .rays { position: absolute; left: 50%; top: 45%; margin: -80vmax 0 0 -80vmax; }
+#hatchFx .flash { position: absolute; inset: 0; width: auto; height: auto; }
+#hatchFx .tap { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; margin: 0; }
+#hatchFx .hegg, #hatchFx .reveal { position: relative; z-index: 1; }
