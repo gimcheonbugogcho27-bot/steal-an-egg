@@ -119,7 +119,7 @@
   UI.net = st => { UI.netState = st; };
   // 채팅 · 이모트 창
   UI.openChat = () => {
-    open('채팅 · 이모트', `<p class="hint">정해진 말만 보낼 수 있어요. 머리 위에 말풍선이 떠요.</p><div class="chatgrid">${G.CHAT.map((t, i) => `<button data-c="${i}">${esc(t)}</button>`).join('')}</div><h4 class="sub">이모트</h4><div class="chatgrid emo">${G.EMOTES.map(e => `<button data-e="${e.k}">${esc(e.n)}</button>`).join('')}</div>`, 'chat');
+    open('채팅 · 이모트', `<p class="hint">정해진 말만 보낼 수 있어요. 머리 위에 말풍선이 떠요.</p><div class="chatgrid">${G.CHAT.map((t, i) => `<button data-c="${i}">${esc(t)}</button>`).join('')}</div><h4 class="sub">이모트</h4><div class="chatgrid emo">${G.EMOTES.map(e => `<button data-e="${e.k}" class="${e.hot ? 'hot' : ''}">${e.hot ? '<i>유행</i>' : ''}${esc(e.n)}</button>`).join('')}</div>`, 'chat');
     body().querySelectorAll('[data-c]').forEach(b => b.onclick = () => { G.chat(+b.dataset.c); UI.close(); });
     body().querySelectorAll('[data-e]').forEach(b => b.onclick = () => { G.emote(b.dataset.e); if (G.MP) G.MP.send('chat', { i: -1 }); UI.close(); });
   };

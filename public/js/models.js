@@ -332,6 +332,10 @@
     else if (mode === 'dance') { const q = Math.sin(t * 8); aL = -1.6 + q * 0.9; aR = -1.6 - q * 0.9; lL = q * 0.45; lR = -q * 0.45; bob = Math.abs(q) * 0.25; lean = 0; }
     else if (mode === 'clap') { aL = aR = -1.35; }
     else if (mode === 'cheer') { const q = Math.abs(Math.sin(t * 6)); aL = aR = -2.9; bob = q * 0.45; lL = lR = -0.35 * q; }
+    // ---- 유행 댄스 이모트 (원작 안무를 블록 캐릭터용으로 단순화한 동작) ----
+    let Z = null; // 팔·다리 z(옆) 회전, 몸·머리 y/z 회전
+    const D = G.DANCE && G.DANCE[mode];
+    if (D) { const r = D(t); aL = r.aL ?? 0; aR = r.aR ?? 0; lL = r.lL ?? 0; lR = r.lR ?? 0; lean = r.lean ?? 0; bob = r.bob ?? 0; Z = r; }
     if (mode === 'steal') {
       const k = stealK; // 0~1
       if (k < 0.55) { const q = k / 0.55; aL = aR = -1.4 * q; lean = 0.55 * q; lL = lR = -0.4 * q; bob = -0.35 * q; }
@@ -345,6 +349,8 @@
     else if (mode === 'clap') { const c = Math.abs(Math.sin(t * 14)) * 0.5; u.armL.rotation.z = c; u.armR.rotation.z = -c; }
     else if (mode === 'dance') { u.torso.rotation.y = Math.sin(t * 4) * 0.35; u.headP.rotation.y = Math.sin(t * 4) * 0.3; }
     if (mode !== 'dance') { u.torso.rotation.y = 0; u.headP.rotation.y = 0; }
+    u.legL.rotation.z = Z ? (Z.lLz ?? 0) : 0; u.legR.rotation.z = Z ? (Z.lRz ?? 0) : 0; u.headP.rotation.z = Z ? (Z.hz ?? 0) : 0;
+    if (Z) { if (Z.aLz !== undefined) u.armL.rotation.z = Z.aLz; if (Z.aRz !== undefined) u.armR.rotation.z = Z.aRz; u.torso.rotation.y = Z.ty ?? 0; u.headP.rotation.y = Z.hy ?? (Z.ty ?? 0) * 0.8; }
     u.torso.rotation.x = L(u.torso.rotation.x, lean); u.headP.rotation.x = L(u.headP.rotation.x, lean * 0.6);
     u.torso.position.y = 1.8 + bob; u.headP.position.y = 2.4 + bob;
     u.armL.position.y = u.armR.position.y = 2.32 + bob;

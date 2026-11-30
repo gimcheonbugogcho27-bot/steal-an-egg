@@ -183,4 +183,31 @@ G.PED_RESPAWN = 6000;
 
 // 채팅(정해진 문구만) · 이모트
 G.CHAT = ['안녕!', '같이 하자!', '고마워!', '조심해!', '보스 온다!', '도와줘!', '축하해!', 'ㅋㅋㅋ', '대박!', '내 기지 구경 와!', '어디 있어?', '잘 가!'];
-G.EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'dance', n: '춤추기' }, { k: 'clap', n: '박수' }, { k: 'cheer', n: '만세' }];
+G.EMOTES = [
+  { k: 'take', n: 'I을 가져가', hot: 1 }, { k: 'bad', n: 'BAD', hot: 1 }, { k: 'terminal', n: '터미널 댄스', hot: 1 }, { k: 'flounder', n: '물 만난 광어', hot: 1 },
+  { k: 'parapara', n: '파라파라', hot: 1 }, { k: 'slickback', n: '슬릭백', hot: 1 }, { k: 'catch', n: '캐치캐치', hot: 1 }, { k: 'happy', n: '일단 행복해지는 춤', hot: 1 },
+  { k: 'wave', n: '손 흔들기' }, { k: 'dance', n: '기본 춤' }, { k: 'clap', n: '박수' }, { k: 'cheer', n: '만세' }
+];
+// 댄스 동작: 시간 t → 관절 각도 (x: 앞뒤, z: 옆, ty: 몸 비틀기, hz: 고개 갸웃)
+{
+  const S = Math.sin, C = Math.cos, A = Math.abs;
+  const beat = (t, bpm) => (t * bpm / 60) % 1;
+  G.DANCE = {
+    // I을 가져가: 가슴에 손 모았다가(나!) 두 손을 앞으로 쭉 내미는 "가져가" 동작
+    take: t => { const b = (t * 1.1) % 2, give = b > 1, k = A(S(t * 6.9)); return give ? { aL: -1.55, aR: -1.55, aLz: 0.15, aRz: -0.15, lean: 0.15, bob: k * 0.15, lL: -0.25, ty: 0 } : { aL: -0.9, aR: -0.9, aLz: 0.75, aRz: -0.75, bob: k * 0.22, hz: S(t * 3.5) * 0.15, lean: -0.08 }; },
+    // BAD: 팔짱 낀 자세 ↔ 한 손 들어 포인트, 무릎 바운스 + 고개 까딱
+    bad: t => { const b = Math.floor(t * 2.2) % 4, k = A(S(t * 6.9)); return b < 2 ? { aL: -1.25, aR: -1.25, aLz: 0.95, aRz: -0.95, bob: -k * 0.2, lL: -0.2 * k, lR: -0.2 * k, hz: 0.25, ty: 0.25 } : { aL: -0.4, aR: -2.7, aLz: 0.1, aRz: -0.35, bob: -k * 0.2, hz: -0.2, ty: -0.3, lLz: 0.15, lRz: -0.15 }; },
+    // 터미널 댄스: 로봇처럼 끊어지는 동작 (박자마다 자세가 탁탁 바뀜)
+    terminal: t => { const P = [[-1.57, 0, 0.0, -1.2], [0, -1.57, 1.2, 0], [-2.9, -2.9, 0, 0], [-1.57, -1.57, 1.3, -1.3], [0, 0, 0.2, -0.2], [-1.0, -2.2, 0.6, -0.4]]; const p = P[Math.floor(t * 3) % P.length]; return { aL: p[0], aR: p[1], aLz: p[2], aRz: p[3], ty: (Math.floor(t * 3) % 3 - 1) * 0.45, hz: (Math.floor(t * 1.5) % 2 ? 0.2 : -0.2), bob: (Math.floor(t * 6) % 2) * 0.08 }; },
+    // 물 만난 광어: 몸을 납작 숙이고 팔을 지느러미처럼 파닥, 펄떡 점프
+    flounder: t => { const f = S(t * 18), j = A(S(t * 4.5)); return { lean: 0.95, aL: -0.4, aR: -0.4, aLz: 1.1 + f * 0.5, aRz: -1.1 - f * 0.5, lL: -0.5 + f * 0.3, lR: -0.5 - f * 0.3, bob: j * 0.6 - 0.2, hz: f * 0.15, ty: S(t * 4.5) * 0.4 }; },
+    // 파라파라: 두 팔을 머리 위에서 박자 맞춰 좌우로
+    parapara: t => { const b = S(t * 7.3), side = Math.floor(t * 2.3) % 2 ? 1 : -1; return { aL: -2.3 + b * 0.3, aR: -2.3 - b * 0.3, aLz: side * 0.7 + 0.2, aRz: side * 0.7 - 0.2, lLz: side > 0 ? 0.25 : 0, lRz: side < 0 ? -0.25 : 0, bob: A(b) * 0.12, ty: side * 0.25 }; },
+    // 슬릭백: 다리를 번갈아 앞으로 차며 미끄러지는 느낌, 팔은 뒤로
+    slickback: t => { const q = S(t * 9); return { lL: -0.9 * Math.max(0, q), lR: -0.9 * Math.max(0, -q), aL: 0.5, aR: 0.5, aLz: 0.3, aRz: -0.3, lean: -0.1, bob: 0.25 + A(q) * 0.15, hz: q * 0.08 }; },
+    // 캐치캐치: 양손을 번갈아 위로 뻗어 무언가 잡는 동작 + 점프
+    catch: t => { const q = S(t * 7), j = A(S(t * 3.5)); return { aL: q > 0 ? -2.9 : -1.2, aR: q > 0 ? -1.2 : -2.9, aLz: q > 0 ? 0.1 : 0.5, aRz: q > 0 ? -0.5 : -0.1, bob: j * 0.35, lL: -0.3 * j, lR: -0.3 * j, hz: q * 0.15 }; },
+    // 일단 행복해지는 춤: 팔 흔들며 통통 튀기
+    happy: t => { const q = S(t * 10), j = A(S(t * 5)); return { aL: -0.8 + q * 0.8, aR: -0.8 - q * 0.8, aLz: 0.4, aRz: -0.4, bob: j * 0.4, lL: -j * 0.3, lR: -j * 0.3, ty: S(t * 5) * 0.3, hz: S(t * 5) * 0.2 }; }
+  };
+}

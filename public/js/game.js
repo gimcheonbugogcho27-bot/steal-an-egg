@@ -451,7 +451,7 @@
     av.userData.bubbleT = setTimeout(() => { av.remove(b); if (av.userData.bubble === b) av.userData.bubble = null; }, 4500);
   };
   G.chat = i => { const txt = G.CHAT[i]; if (!txt) return; G.bubble(avatar, txt); if (G.MP) G.MP.send('chat', { i }); G.sfx('pop'); };
-  G.emote = k => { if (P.carry) { G.ui.toast('알을 들고는 이모트를 할 수 없어요', '#ffb020'); return; } P.emote = { e: k, t: 4 }; };
+  G.emote = k => { if (P.carry) { G.ui.toast('알을 들고는 이모트를 할 수 없어요', '#ffb020'); return; } P.emote = { e: k, t: G.DANCE && G.DANCE[k] ? 8 : 4 }; };
 
   // ---------- 공유 도로 알 ----------
   async function dbClaim(k, ped, gen) {
