@@ -104,10 +104,13 @@ G.BOT_COLORS = ['#ff8fab', '#ffb020', '#facc15', '#38bdf8', '#fb923c'];
 G.zoneMult = z => Math.pow(1.7, z);
 G.traitMult = tr => (tr || []).reduce((m, t) => m * G.TRAITS[t].m, 1);
 // 부화 전 알은 돈을 벌지 않음
-G.fullIncome = it => G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr);
+// 알 크기(sz)에 비례해서 수익·펫 크기가 커짐
+G.fullIncome = it => G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.sz || 1);
+G.rollSize = (rnd = Math.random) => { if (rnd() < 0.02) return 3; return Math.round((0.6 + Math.pow(rnd(), 2.2) * 1.9) * 10) / 10; };
+G.sizeText = sz => (sz >= 3 ? '거대! ' : '') + '크기 ×' + (sz || 1).toFixed(1);
 G.incomeOf = it => it.h ? G.fullIncome(it) : 0;
 G.incomeText = it => it.h ? '$' + G.fmt(G.fullIncome(it)) + '/s' : '부화하면 $' + G.fmt(G.fullIncome(it)) + '/s';
-G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.h ? 80 : 40));
+G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.sz || 1) * (it.h ? 80 : 40));
 G.petName = (z, r) => G.ZONES[z].pets[r];
 
 G.rollRarity = z => {
@@ -167,7 +170,7 @@ G.specialEggs = (cid, pedsPerZone) => {
     const z = Math.floor(R() * G.ZONES.length), p = Math.floor(R() * pedsPerZone), k = R();
     const r = k < 0.65 ? 5 : k < 0.93 ? 6 : 7;
     const key = z * pedsPerZone + p; if (used.has(key)) continue; used.add(key);
-    out.push({ z, r, ped: key });
+    out.push({ z, r, ped: key, sz: Math.max(1, G.rollSize(R)) });
   }
   return out;
 };

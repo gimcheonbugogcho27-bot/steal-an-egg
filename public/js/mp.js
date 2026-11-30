@@ -95,7 +95,7 @@
   function onBase(p) {
     if (!p || p.s === sid || !Array.isArray(p.slots)) return;
     const o = getOther(p.s, p.n);
-    o.slots = p.slots.slice(0, G.SLOTS).map((a, i) => a && G.ZONES[a[0]] && G.RAR[a[1]] ? { id: p.s + i + a.join('-'), z: a[0] | 0, r: a[1] | 0, h: !!a[2], tr: (a[3] || []).filter(t => G.TRAITS[t]).slice(0, 3), t: Date.now() } : null);
+    o.slots = p.slots.slice(0, G.SLOTS).map((a, i) => a && G.ZONES[a[0]] && G.RAR[a[1]] ? { id: p.s + i + a.join('-'), z: a[0] | 0, r: a[1] | 0, h: !!a[2], tr: (a[3] || []).filter(t => G.TRAITS[t]).slice(0, 3), sz: Math.max(0.5, Math.min(3, +a[4] || 1)), t: Date.now() } : null);
     if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) G.refreshBase(W.bases[o.baseIdx], o.slots);
   }
   function onFx(p) {
@@ -107,7 +107,7 @@
   MP.sendBase = () => {
     if (!MP.ok) return;
     const S = G.S();
-    MP.ch.send({ type: 'broadcast', event: 'base', payload: { s: sid, n: S.name, slots: S.slots.map(it => it ? [it.z, it.r, it.h ? 1 : 0, it.tr || []] : null) } });
+    MP.ch.send({ type: 'broadcast', event: 'base', payload: { s: sid, n: S.name, slots: S.slots.map(it => it ? [it.z, it.r, it.h ? 1 : 0, it.tr || [], it.sz || 1] : null) } });
   };
   MP.fx = (payload) => { if (MP.ok) MP.ch.send({ type: 'broadcast', event: 'fx', payload: { s: sid, ...payload } }); };
 

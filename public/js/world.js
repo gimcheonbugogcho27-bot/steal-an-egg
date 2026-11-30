@@ -313,18 +313,19 @@
       W.spawnPedEgg(ped);
     }
   }
-  W.spawnPedEgg = (ped, force) => {
+  W.spawnPedEgg = (ped, force, forceSz) => {
     W.clearPed(ped);
     const r = force ?? G.rollRarity(ped.zone);
     ped.special = force !== undefined && force >= 5;
-    ped.item = { z: ped.zone, r };
-    ped.obj = M.makeEgg(ped.zone, r); ped.obj.position.y = 0.95; ped.grp.add(ped.obj);
+    const sz = forceSz ?? G.rollSize();
+    ped.item = { z: ped.zone, r, sz };
+    ped.obj = M.makeEgg(ped.zone, r); ped.obj.position.y = 0.95; ped.obj.scale.setScalar(sz * (ped.special ? 1.35 : 1)); ped.grp.add(ped.obj);
     const R = G.RAR[r];
-    ped.label = M.label([{ t: ped.special ? G.eggName(ped.zone, r) : R.n, c: R.c }, { t: '$' + G.fmt(G.incomeOf({ z: ped.zone, r, h: true })) + '/s', c: '#ffffff' }], { s: 0.75, fs: 40 });
-    ped.label.position.y = 3.6; ped.grp.add(ped.label);
+    ped.label = M.label([{ t: ped.special ? G.eggName(ped.zone, r) : R.n, c: R.c }, { t: '$' + G.fmt(G.incomeOf({ z: ped.zone, r, h: true, sz })) + '/s', c: '#ffffff' }, { t: G.sizeText(sz), c: sz >= 1.8 ? '#ffd84a' : '#c8d4ff' }], { s: 0.75, fs: 40 });
+    ped.label.position.y = 3.6 + sz * 1.0; ped.grp.add(ped.label);
     if (r >= 3) {
       ped.beam = new T.Mesh(new T.CylinderGeometry(ped.special ? 1.4 : 0.9, ped.special ? 2.2 : 1.3, ped.special ? 160 : 60, 16, 1, true), M.glowMat(R.c, ped.special ? 0.3 : 0.18));
-      if (ped.special) ped.obj.scale.setScalar(1.35); ped.beam.position.y = 30; ped.grp.add(ped.beam);
+      ped.beam.position.y = 30; ped.grp.add(ped.beam);
     }
   };
   W.clearPed = (ped) => {

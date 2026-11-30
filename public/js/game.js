@@ -169,11 +169,13 @@
       if (!it) return;
       const o = it.h ? M.makePet(it.z, it.r) : M.makeEgg(it.z, it.r, { traits: it.tr });
       if (it.h && it.tr && it.tr.length) M.addTraitFx(o, it.tr);
+      const sz = it.sz || 1; o.scale.setScalar(sz);
       o.position.set(sl.x, 0.5, sl.z); o.rotation.y = base.side * Math.PI / 2;
+      if (it.h) o.userData.wd = { x: sl.x, z: sl.z, tx: sl.x, tz: sl.z, wait: Math.random() * 2 };
       base.grp.add(o); sl.obj = o;
       const R = G.RAR[it.r];
       sl.label = M.label([{ t: itemName(it), c: R.c }, { t: G.incomeText(it), c: it.h ? '#7dffb0' : '#c8d4ff' }], { s: 0.62, fs: 40 });
-      sl.label.position.set(sl.x, it.h ? 3.6 : 3.0, sl.z); base.grp.add(sl.label);
+      sl.label.position.set(sl.x, (it.h ? 3.4 : 2.4) * sz + 0.8, sl.z); base.grp.add(sl.label);
       sl.it = it;
     });
     let inc = 0; items.forEach(it => { if (it) inc += G.incomeOf(it); });
@@ -186,7 +188,7 @@
   function setCarry(c) {
     if (P.carry && P.carry.obj) avatar.userData.hold.remove(P.carry.obj);
     P.carry = c;
-    if (c) { c.obj = c.item.h ? M.makePet(c.item.z, c.item.r) : M.makeEgg(c.item.z, c.item.r, { traits: c.item.tr }); c.obj.scale.setScalar(0.75); c.obj.position.y = -0.2; avatar.userData.hold.add(c.obj); }
+    if (c) { c.obj = c.item.h ? M.makePet(c.item.z, c.item.r) : M.makeEgg(c.item.z, c.item.r, { traits: c.item.tr }); c.obj.scale.setScalar(0.75 * Math.min(c.item.sz || 1, 1.6)); c.obj.position.y = -0.2; avatar.userData.hold.add(c.obj); }
     G.ui.carry(c ? c.item : null);
   }
   function dropCarry() { const c = P.carry; setCarry(null); return c; }
@@ -252,7 +254,7 @@
   function finishSteal(c) {
     const ped = c.ped; if (!ped.item) return;
     if (ped.special) { S.taken = S.taken || {}; const cid = G.cycleId(Date.now()); if (S.taken.c !== cid) S.taken = { c: cid, p: [] }; S.taken.p.push(ped.idx); G.ui.toast(`${G.eggName(ped.zone, ped.item.r)}을(를) 훔쳤다! 보스를 피해 로비로!`, G.RAR[ped.item.r].c); }
-    const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, tr: [], h: false, t: 0 };
+    const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, sz: ped.item.sz || 1, tr: [], h: false, t: 0 };
     W.clearPed(ped); ped.wait = 6;
     setCarry({ item: it, src: 'ped' });
     G.Boss.wake(ped.zone);
@@ -337,6 +339,15 @@
     // 기지 오브젝트 애니메이션
     for (const base of W.bases) base.slots.forEach(sl => {
       if (!sl.obj || !base.grp.visible) return;
+      // 부화한 펫은 기지 안을 자유롭게 돌아다님
+      const wd = sl.obj.userData.wd;
+      if (wd) {
+        const dx = wd.tx - wd.x, dz = wd.tz - wd.z, d = Math.hypot(dx, dz);
+        if (d < 0.15) { wd.wait -= dt; if (wd.wait <= 0) { const lim = Math.max(1, 1.2 * ((sl.it && sl.it.sz) || 1)); wd.tx = base.x + (Math.random() * 2 - 1) * (7.6 - lim); wd.tz = base.z + (Math.random() * 2 - 1) * (9.6 - lim); wd.wait = 1 + Math.random() * 4; } }
+        else { const sp = 1.4 + ((sl.it && sl.it.r) || 0) * 0.15, s = Math.min(d, sp * dt); wd.x += dx / d * s; wd.z += dz / d * s; sl.obj.rotation.y += angDiff(sl.obj.rotation.y, Math.atan2(dx, dz)) * Math.min(1, dt * 5); }
+        sl.obj.position.x = wd.x; sl.obj.position.z = wd.z;
+        if (sl.label) { sl.label.position.x = wd.x; sl.label.position.z = wd.z; }
+      }
       const it = sl.it, u = sl.obj.userData;
       if (it && !it.h) { const prog = Math.min(1, (it.p || 0) / G.RAR[it.r].hatch); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
       else if (u.inner) M.animPet(sl.obj, t + sl.x * 0.7 + sl.z * 0.3);
@@ -367,7 +378,7 @@
     const list = G.specialEggs(cid, 5);
     list.forEach((e, i) => {
       const ped = W.peds[e.ped]; if (!ped || taken.includes(ped.idx)) return;
-      W.spawnPedEgg(ped, e.r);
+      W.spawnPedEgg(ped, e.r, e.sz);
       if (announce) setTimeout(() => G.ui.alert(`${G.ZONES[e.z].n}에 ${G.RAR[e.r].n} ${G.eggName(e.z, e.r)} 등장!`, G.RAR[e.r].c), 600 + i * 2600);
     });
     if (announce) G.sfx('discover');
@@ -446,7 +457,7 @@
       W.fuseBusy = false;
       const z = Math.max(...its.map(i => i.z)), r = its[0].r + 1;
       const tr = [...new Set(its.flatMap(i => i.tr))].slice(0, 3);
-      const it = { id: G.uid(), z, r, tr, h: false, t: 0 };
+      const it = { id: G.uid(), z, r, tr, sz: Math.max(...its.map(i => i.sz || 1)), h: false, t: 0 };
       S.bag.push(it); G.ui.bag(); saveLocal();
       W.emit(-15, 4, -30, G.RAR[r].c, 80, 12); G.sfx('discover');
       res(it);
