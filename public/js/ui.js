@@ -49,13 +49,13 @@
     try {
       if (!thumbR) {
         thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        thumbR.setSize(160, 160); thumbR.outputColorSpace = THREE.SRGBColorSpace; thumbR.toneMapping = THREE.ACESFilmicToneMapping;
+        thumbR.setSize(256, 256); thumbR.outputColorSpace = THREE.SRGBColorSpace; thumbR.toneMapping = THREE.ACESFilmicToneMapping;
         thumbS = new THREE.Scene(); thumbS.add(new THREE.HemisphereLight(0xffffff, 0x666688, 1.6));
         const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(3, 5, 6); thumbS.add(d);
         thumbC = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
       }
       const pet = G.M.makePet(z, r); pet.rotation.y = 0.6; thumbS.add(pet);
-      const s = 0.62 + r * 0.07; thumbC.position.set(0, 2.2 * s + 0.6, 7.5 * s + 2); thumbC.lookAt(0, 1.1 * s + 0.2, 0);
+      const s = 0.7 + r * 0.06; thumbC.position.set(2.2 * s, 2.0 * s + 0.8, 6.0 * s + 1.4); thumbC.lookAt(0, 1.25 * s + 0.15, 0); pet.rotation.y = 0.15; if (pet.userData.anim) G.M.animPet(pet, 0.7);
       thumbR.render(thumbS, thumbC);
       thumbCache[k] = thumbR.domElement.toDataURL('image/png');
       thumbS.remove(pet);
