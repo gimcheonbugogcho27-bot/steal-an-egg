@@ -27,7 +27,23 @@
     return s;
   }
   function loadLocal() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v ? fix(s) : null; } catch (e) { return null; } }
-  function saveLocal() { S.lastT = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
+  // 여러 탭 덮어쓰기 방지: 가장 최근에 연 탭만 저장 (잠금은 localStorage 하트비트)
+  const LOCK_KEY = 'egg_tab_lock', TAB = G.uid();
+  let owner = false, ownerWarned = false;
+  const readLock = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY)); } catch (e) { return null; } };
+  const writeLock = () => { try { localStorage.setItem(LOCK_KEY, JSON.stringify({ id: TAB, t: Date.now() })); } catch (e) { } };
+  G.isOwner = () => owner;
+  function claimTab() { writeLock(); owner = true; ownerWarned = false; }
+  function tabTick() {
+    const L = readLock(), now = Date.now();
+    if (L && L.id === TAB) { writeLock(); owner = true; return; }
+    if (!L || now - L.t > 6000) { writeLock(); if (!owner) G.ui && G.ui.toast('이 탭에서 저장을 이어 가요', '#7dffb0'); owner = true; ownerWarned = false; return; }
+    if (owner || !ownerWarned) {
+      owner = false; ownerWarned = true;
+      G.ui && G.ui.toast('다른 탭에서 게임이 열려서 이 탭은 저장을 멈췄어요. 저장하려면 이 탭을 새로고침하세요', '#ff5a6a');
+    }
+  }
+  function saveLocal() { if (!owner) return; S.lastT = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
   G.saveNow = () => { saveLocal(); G.cloud.save(); };
 
   // Supabase REST (라이브러리 없이)
@@ -35,7 +51,7 @@
     ok: !!(G.SUPA && G.SUPA.url),
     h() { return { apikey: G.SUPA.key, Authorization: 'Bearer ' + G.SUPA.key, 'Content-Type': 'application/json' }; },
     async save() {
-      if (!this.ok || !S) return;
+      if (!this.ok || !S || !owner) return;
       try {
         await fetch(G.SUPA.url + '/rest/v1/egg_players', { method: 'POST', headers: { ...this.h(), Prefer: 'resolution=merge-duplicates,return=minimal' },
           body: JSON.stringify({ id: S.id, nickname: S.name.slice(0, 16), room: G.room, money: S.money, income: totalIncome(), speed: S.speed, discovered: Object.keys(S.found).length, data: S, updated_at: new Date().toISOString() }) });
@@ -73,6 +89,7 @@
   G.start = async (nick) => {
     S = loadLocal() || defSave();
     if (nick) S.name = nick.slice(0, 16);
+    claimTab(); setInterval(tabTick, 2000);
     const cloud = await Promise.race([G.cloud.load(S.id), new Promise(r => setTimeout(() => r(null), 2500))]);
     if (cloud && cloud.lastT > S.lastT) { S = fix(cloud); if (nick) S.name = nick.slice(0, 16); }
     S.room = G.room;
