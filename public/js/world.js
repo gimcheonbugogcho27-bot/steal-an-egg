@@ -308,26 +308,28 @@
       const pg = new T.Group(); pg.position.set(px, 0, pz); grp.add(pg);
       const st = new T.Mesh(M.geo.cyl6, M.mat(M.shade(Z.ac, -0.25), { flat: true, r: 0.6 })); st.scale.set(2.2, 0.8, 2.2); st.position.y = 0.4; st.castShadow = st.receiveShadow = true; pg.add(st);
       const top = new T.Mesh(M.geo.cyl6, M.mat(M.shade(Z.ac, 0.2), { flat: true })); top.scale.set(2.5, 0.2, 2.5); top.position.y = 0.85; pg.add(top);
-      const ped = { x: px, z: pz, zone: zi, grp: pg, item: null, obj: null, beam: null, label: null, wait: 0 };
+      const ped = { idx: W.peds.length, x: px, z: pz, zone: zi, grp: pg, item: null, obj: null, beam: null, label: null, wait: 0 };
       W.peds.push(ped);
       W.spawnPedEgg(ped);
     }
   }
-  W.spawnPedEgg = (ped) => {
+  W.spawnPedEgg = (ped, force) => {
     W.clearPed(ped);
-    const r = G.rollRarity(ped.zone);
+    const r = force ?? G.rollRarity(ped.zone);
+    ped.special = force !== undefined && force >= 5;
     ped.item = { z: ped.zone, r };
     ped.obj = M.makeEgg(ped.zone, r); ped.obj.position.y = 0.95; ped.grp.add(ped.obj);
     const R = G.RAR[r];
-    ped.label = M.label([{ t: R.n, c: R.c }, { t: '$' + G.fmt(G.incomeOf({ z: ped.zone, r, h: true })) + '/s', c: '#ffffff' }], { s: 0.75, fs: 40 });
+    ped.label = M.label([{ t: ped.special ? G.eggName(ped.zone, r) : R.n, c: R.c }, { t: '$' + G.fmt(G.incomeOf({ z: ped.zone, r, h: true })) + '/s', c: '#ffffff' }], { s: 0.75, fs: 40 });
     ped.label.position.y = 3.6; ped.grp.add(ped.label);
     if (r >= 3) {
-      ped.beam = new T.Mesh(new T.CylinderGeometry(0.9, 1.3, 60, 16, 1, true), M.glowMat(R.c, 0.18)); ped.beam.position.y = 30; ped.grp.add(ped.beam);
+      ped.beam = new T.Mesh(new T.CylinderGeometry(ped.special ? 1.4 : 0.9, ped.special ? 2.2 : 1.3, ped.special ? 160 : 60, 16, 1, true), M.glowMat(R.c, ped.special ? 0.3 : 0.18));
+      if (ped.special) ped.obj.scale.setScalar(1.35); ped.beam.position.y = 30; ped.grp.add(ped.beam);
     }
   };
   W.clearPed = (ped) => {
     ['obj', 'label', 'beam'].forEach(k => { if (ped[k]) { ped.grp.remove(ped[k]); ped[k] = null; } });
-    ped.item = null;
+    ped.item = null; ped.special = false;
   };
 
   function buildEnd(scene) {
@@ -375,23 +377,24 @@
     const Z = zi < 0 ? G.LOBBY : G.ZONES[zi];
     const k = 1 - Math.exp(-dt * 2.2);
     const su = W.sky.material.uniforms;
-    su.top.value.lerp(cTmp.set(Z.st), k); su.bot.value.lerp(cTmp.set(Z.sb), k);
-    W.scene.fog.color.lerp(cTmp.set(Z.fog), k);
+    const nk = G.nightK || 0;
+    su.top.value.lerp(cTmp.set(Z.st).lerp(cTmp2.set('#03061a'), nk), k); su.bot.value.lerp(cTmp.set(Z.sb).lerp(cTmp2.set('#1a2458'), nk), k);
+    W.scene.fog.color.lerp(cTmp.set(Z.fog).lerp(cTmp2.set('#0c1238'), nk), k);
     const far = (zi >= 0 && FOGFAR[Z.prop]) || 260;
     W.scene.fog.far += (far - W.scene.fog.far) * k; W.scene.fog.near = W.scene.fog.far * 0.22;
-    W.sun.color.lerp(cTmp.set(Z.sun), k);
+    W.sun.color.lerp(cTmp.set(Z.sun).lerp(cTmp2.set('#8fa8ff'), nk), k);
     W.sunI = (W.sunI ?? 2.6) + (Z.si - (W.sunI ?? 2.6)) * k;
     W.hemi.color.lerp(cTmp.set(Z.sb), k); W.hemi.groundColor.lerp(cTmp2.set(Z.g), k);
     const night = zi >= 0 && ['cosmic', 'thunder', 'magic', 'alien', 'deepsea', 'tundra'].includes(Z.prop);
-    W.stars.material.opacity += ((night && Z.prop !== 'deepsea' ? 1 : 0) - W.stars.material.opacity) * k;
+    W.stars.material.opacity += (Math.max(night && Z.prop !== 'deepsea' ? 1 : 0, nk) - W.stars.material.opacity) * k;
     const aur = zi >= 0 && (Z.prop === 'tundra' || Z.prop === 'magic') ? 0.55 : 0;
     W.aurora.children.forEach((m, i) => { m.material.opacity += (aur - m.material.opacity) * k; m.position.z = pz + 160 + i * 40; m.position.x = Math.sin(t * 0.1 + i) * 30; const pa = m.geometry.attributes.position; for (let v = 0; v < pa.count; v++) pa.setY(v, (v < pa.count / 2 ? 30 : -30) + Math.sin(pa.getX(v) * 0.02 + t * 0.6 + i) * 10); pa.needsUpdate = true; });
     // 번개
     let flash = 0;
     if (zi >= 0 && Z.prop === 'thunder') { W.thT = (W.thT ?? 2) - dt; if (W.thT < 0) { W.thT = 1.5 + Math.random() * 3; W.flashT = 0.18; G.sfx && G.sfx('thunder'); } }
     if (W.flashT > 0) { W.flashT -= dt; flash = 2.5 * Math.max(0, W.flashT / 0.18); }
-    W.sun.intensity = W.sunI * (G.quality === 'low' ? 1.1 : 1) + flash;
-    W.hemi.intensity = 0.85 + flash * 0.6;
+    W.sun.intensity = W.sunI * (G.quality === 'low' ? 1.1 : 1) * (1 - nk * 0.7) + flash;
+    W.hemi.intensity = (0.85 + flash * 0.6) * (1 - nk * 0.55);
     // 태양 그림자 카메라 따라가기
     W.sun.position.set(px + 30, 60, pz - 20); W.sun.target.position.set(px, 0, pz);
     W.sky.position.set(cam.position.x, 0, cam.position.z); W.stars.position.copy(W.sky.position);

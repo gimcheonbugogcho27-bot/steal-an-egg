@@ -108,7 +108,8 @@ G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.
 G.petName = (z, r) => G.ZONES[z].pets[r];
 
 G.rollRarity = z => {
-  const w = G.RAR.map((R, r) => R.w * Math.exp(z * 0.085 * r * (1 + z * 0.01)));
+  // 평소에는 코스믹(4)까지만
+  const w = G.RAR.map((R, r) => r > 4 ? 0 : R.w * Math.exp(z * 0.085 * r * (1 + z * 0.01)));
   let s = w.reduce((a, b) => a + b, 0) * Math.random();
   for (let r = 0; r < w.length; r++) { s -= w[r]; if (s <= 0) return r; }
   return 0;
@@ -150,3 +151,21 @@ G.BOSSES = [
 G.bossSpeed = z => 12 + z * 6 + z * z * 0.2;
 // 권장 속도: 평균적인 알을 들고도 보스보다 25% 빠른 속도 스탯
 G.recSpeed = z => { const need = G.bossSpeed(z) * 1.25 / 0.85; const v = Math.pow(Math.max(0, need - 10) / 2.4, 2); const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(10, Math.ceil(v / p) * p); };
+
+// ---- 밤 주기: 5분마다 10초 밤. 모든 기기가 같은 시각 기준으로 맞춰짐
+G.NIGHT = { cycle: 300000, len: 10000, boost: 30 };
+G.cycleId = now => Math.floor(now / G.NIGHT.cycle);
+G.isNight = now => (now % G.NIGHT.cycle) < G.NIGHT.len;
+G.rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// 이번 밤의 특별 알 목록 (비밀·영원한·디바인) — 같은 cycleId면 누구에게나 같음
+G.specialEggs = (cid, pedsPerZone) => {
+  const R = G.rng(cid * 7919 + 13), n = 2 + Math.floor(R() * 3), out = [], used = new Set();
+  for (let i = 0; i < n; i++) {
+    const z = Math.floor(R() * G.ZONES.length), p = Math.floor(R() * pedsPerZone), k = R();
+    const r = k < 0.65 ? 5 : k < 0.93 ? 6 : 7;
+    const key = z * pedsPerZone + p; if (used.has(key)) continue; used.add(key);
+    out.push({ z, r, ped: key });
+  }
+  return out;
+};
+G.eggName = (z, r) => G.petName(z, r) + ' 알';

@@ -93,6 +93,9 @@
     $('#trackMe').style.left = (pct * 100) + '%';
     const c = P.ctx, act = $('#btnAct');
     if (c) { act.classList.remove('off'); act.querySelector('span').textContent = c.label; } else act.classList.add('off');
+    { const n = Date.now(), ph = n % G.NIGHT.cycle, el = $('#night');
+      if (ph < G.NIGHT.len) { el.className = 'on'; el.textContent = `밤 · 부화 30배 ${Math.ceil((G.NIGHT.len - ph) / 1000)}초`; }
+      else { const left = Math.ceil((G.NIGHT.cycle - ph) / 1000); el.className = ''; el.textContent = `밤까지 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; } }
     $('#online').textContent = G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…');
     const B = G.Boss.active, bb = $('#bossBar');
     if (B && (B.state === 'chase' || B.state === 'roar')) {
@@ -103,6 +106,16 @@
     if (G.ui.liveRefresh) G.ui.liveRefresh();
   };
   UI.net = st => { UI.netState = st; };
+  // 화면 위 큰 알림 (특별 알 등장 등)
+  const alertQ = []; let alertOn = false;
+  UI.alert = (msg, c) => { alertQ.push({ msg, c }); if (!alertOn) nextAlert(); };
+  function nextAlert() {
+    const a = alertQ.shift(); if (!a) { alertOn = false; return; } alertOn = true;
+    const el = $('#alert'); el.textContent = a.msg; el.style.setProperty('--c', a.c);
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    UI.toast(a.msg, a.c);
+    setTimeout(nextAlert, 2500);
+  }
   // 하단 가방(인벤토리)
   UI.bag = () => {
     S = G.S(); const el = $('#bag'); if (!el) return;
@@ -221,7 +234,8 @@
   // 기지 관리
   const itemRow = (it, k, extra) => {
     const R = G.RAR[it.r], now = Date.now();
-    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, (now - it.t) / (R.hatch * 10))}%"></div><span>부화 ${Math.max(0, Math.ceil((it.t + R.hatch * 1000 - now) / 1000))}초</span></div>`;
+    const pp = it.p || 0, boost = G.isNight(now) ? G.NIGHT.boost : 1;
+    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / R.hatch * 100)}%"></div><span>${it.t ? `부화 ${Math.max(0, Math.ceil((R.hatch - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : '기지에 놓으면 부화 시작'}</span></div>`;
     const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<div class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></div>`;
     return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · $${G.fmt(G.incomeOf(it))}/s</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
   };

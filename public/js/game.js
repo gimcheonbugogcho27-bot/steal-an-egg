@@ -76,6 +76,8 @@
     W.mills.forEach(m => W.setMillLabel(m, S.mills[m.i]));
     refreshBase(myBase(), S.slots);
     W.setBaseOwner(myBase(), S.name, true);
+    // 오프라인 동안 부화 진행
+    { const offS = Math.max(0, (Date.now() - S.lastT) / 1000); S.slots.forEach(it => { if (it && !it.h) it.p = (it.p ?? Math.max(0, (S.lastT - it.t) / 1000)) + offS; }); }
     // 오프라인 수익
     const off = Math.min((Date.now() - S.lastT) / 1000, 7200);
     if (off > 30 && totalIncome() > 0) { const g = totalIncome() * off * 0.5; S.money += g; G.ui.popup('오프라인 수익', `${Math.floor(off / 60)}분 동안 기지가 $${G.fmt(g)}를 벌었어요!`, '#7dffb0'); }
@@ -197,7 +199,7 @@
 
   function toBag() {
     const c = P.carry; setCarry(null);
-    const it = c.item; it.id = it.id || G.uid(); it.tr = it.tr || []; it.t = 0;
+    const it = c.item; it.id = it.id || G.uid(); it.tr = it.tr || []; it.t = 0; it.p = 0;
     S.bag.push(it); S.steals++;
     W.emit(P.x, 2.5, P.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
     G.ui.toast(`${itemName(it)} 가방에 넣었어요! 아래 가방을 눌러 기지에 놓으세요`, G.RAR[it.r].c);
@@ -208,7 +210,7 @@
     const k = S.slots.indexOf(null);
     if (k < 0) { G.ui.toast('기지가 가득 찼어요! 판매하거나 퓨즈하세요', '#ffb020'); G.sfx('no'); return false; }
     const it = S.bag.splice(i, 1)[0]; if (!it) return false;
-    if (!it.h) it.t = Date.now();
+    if (!it.h) { it.t = Date.now(); it.p = it.p || 0; }
     S.slots[k] = it; refreshBase(myBase(), S.slots);
     const sl = myBase().slots[k]; W.emit(sl.x, 2, sl.z, G.RAR[it.r].c, 50, 9); G.sfx('deposit');
     G.ui.toast(`${itemName(it)} 기지에 놓았어요! +$${G.fmt(G.incomeOf(it))}/s`, G.RAR[it.r].c);
@@ -218,7 +220,7 @@
   // 기지 → 가방 (부화 중인 알은 타이머 초기화)
   G.slotToBag = k => {
     const it = S.slots[k]; if (!it) return;
-    S.slots[k] = null; S.bag.push(it); refreshBase(myBase(), S.slots); G.ui.bag(); saveLocal(); if (G.MP) G.MP.sendBase();
+    S.slots[k] = null; if (!it.h) it.t = 0; S.bag.push(it); refreshBase(myBase(), S.slots); G.ui.bag(); saveLocal(); if (G.MP) G.MP.sendBase();
   };
   function discover(it) {
     const key = it.z + '-' + it.r;
@@ -249,6 +251,7 @@
   };
   function finishSteal(c) {
     const ped = c.ped; if (!ped.item) return;
+    if (ped.special) { S.taken = S.taken || {}; const cid = G.cycleId(Date.now()); if (S.taken.c !== cid) S.taken = { c: cid, p: [] }; S.taken.p.push(ped.idx); G.ui.toast(`${G.eggName(ped.zone, ped.item.r)}을(를) 훔쳤다! 보스를 피해 로비로!`, G.RAR[ped.item.r].c); }
     const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, tr: [], h: false, t: 0 };
     W.clearPed(ped); ped.wait = 6;
     setCarry({ item: it, src: 'ped' });
@@ -308,8 +311,11 @@
     // 부화
     if (t - lastHatch > 0.5) {
       lastHatch = t;
+      const hdt = Math.min(5, (now - (G.lastHatchNow || now)) / 1000); G.lastHatchNow = now;
+      const mult = G.isNight(now) ? G.NIGHT.boost : 1;
       S.slots.forEach((it, k) => {
-        if (it && !it.h && now >= it.t + G.RAR[it.r].hatch * 1000) {
+        if (it && !it.h) it.p = (it.p ?? Math.max(0, (now - it.t) / 1000)) + hdt * mult;
+        if (it && !it.h && it.p >= G.RAR[it.r].hatch) {
           it.h = true; refreshBase(myBase(), S.slots);
           const sl = myBase().slots[k]; W.emit(sl.x, 1.5, sl.z, it.r >= 6 ? 'rainbow' : G.RAR[it.r].c, 70, 11); G.sfx('hatch');
           G.ui.toast(`부화! ${G.petName(it.z, it.r)}`, G.RAR[it.r].c);
@@ -318,6 +324,7 @@
       });
     }
     G.Boss.update(dt, t, P);
+    nightTick(dt, now);
     if (G.MP) G.MP.update(dt, t, mode0());
     // 아바타
     avatar.position.set(P.x, P.y, P.z);
@@ -331,7 +338,7 @@
     for (const base of W.bases) base.slots.forEach(sl => {
       if (!sl.obj || !base.grp.visible) return;
       const it = sl.it, u = sl.obj.userData;
-      if (it && !it.h) { const prog = Math.min(1, (now - it.t) / (G.RAR[it.r].hatch * 1000)); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
+      if (it && !it.h) { const prog = Math.min(1, (it.p || 0) / G.RAR[it.r].hatch); const sh = prog > 0.8 ? Math.sin(t * 30) * 0.08 * (prog - 0.8) * 5 : 0; u.egg.rotation.z = sh + Math.sin(t * 2 + sl.x) * 0.04; if (it.r === 7) u.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5); }
       else if (u.inner) { u.inner.position.y = Math.abs(Math.sin(t * 2.4 + sl.z)) * 0.25; u.inner.children.forEach(c => { if (c.userData.wing) c.rotation.z = c.userData.wing * (0.6 + Math.sin(t * 10) * 0.35); }); }
       if (u.tfx) u.tfx.children.forEach(r => r.rotation.z += dt * r.userData.spin);
       if (u.aura) u.aura.material.opacity = 0.5 + Math.sin(t * 3) * 0.25;
@@ -353,6 +360,31 @@
     if (t - lastBoard > 40) { lastBoard = t; G.cloud.top().then(rows => { if (rows.length) W.drawBoard(rows); }); }
   }
 
+  // ---------- 밤 주기 · 특별 알 ----------
+  let curCycle = -1, wasNight = false;
+  function spawnSpecials(cid, announce) {
+    const taken = S.taken && S.taken.c === cid ? S.taken.p : [];
+    const list = G.specialEggs(cid, 5);
+    list.forEach((e, i) => {
+      const ped = W.peds[e.ped]; if (!ped || taken.includes(ped.idx)) return;
+      W.spawnPedEgg(ped, e.r);
+      if (announce) setTimeout(() => G.ui.alert(`${G.ZONES[e.z].n}에 ${G.RAR[e.r].n} ${G.eggName(e.z, e.r)} 등장!`, G.RAR[e.r].c), 600 + i * 2600);
+    });
+    if (announce) G.sfx('discover');
+  }
+  function nightTick(dt, now) {
+    const cid = G.cycleId(now), night = G.isNight(now);
+    G.nightK += ((night ? 1 : 0) - (G.nightK || 0)) * Math.min(1, dt * 2);
+    if (cid !== curCycle) {
+      const first = curCycle < 0; curCycle = cid;
+      if (!first) W.peds.forEach(p => W.spawnPedEgg(p));
+      spawnSpecials(cid, !first || night);
+      if (!first) { G.ui.alert('밤이 되었어요! 알이 새로 바뀌고 부화 30배!', '#8fa8ff'); G.sfx('zone'); }
+    }
+    if (wasNight && !night) G.ui.toast('아침이 밝았어요. 특별 알은 누가 훔칠 때까지 남아 있어요!', '#ffd84a');
+    wasNight = night;
+  }
+  G.nightK = 0;
   function mode0() { return P.steal ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle'; }
   G.avatar = () => avatar;
   function findCtx() {

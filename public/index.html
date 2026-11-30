@@ -6,7 +6,7 @@
 <title>알을 훔쳐라</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1795997408">
+<link rel="stylesheet" href="css/style.css?v=1795999281">
 </head>
 <body>
 <div id="stage"></div>
@@ -29,7 +29,7 @@
     <div class="st money"><span>돈</span><b id="money">$0</b><em id="inc">+$0/s</em></div>
     <div class="st speed"><span>속도</span><b id="spd">10</b></div>
   </div>
-  <div class="zonebox"><div id="zoneName">로비</div><div id="track"></div></div>
+  <div class="zonebox"><div id="zoneName">로비</div><div id="track"></div><div id="night">밤까지 -:--</div></div>
   <div class="tr"><span id="online">연결 중…</span><button id="btnRank">랭킹</button><button id="btnSet">설정</button></div>
 </div>
 <div id="side" class="hide">
@@ -38,6 +38,7 @@
   <button id="btnBase" class="sb base"><i class="ic-home"></i>기지</button>
 </div>
 <div id="banner"></div>
+<div id="alert"></div>
 <div id="toasts"></div>
 <div id="floats"></div>
 <div id="carry" class="hide"></div>
@@ -56,14 +57,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="config.js" onerror="void 0"></script>
-<script src="js/data.js?v=1795997408"></script>
-<script src="js/models.js?v=1795997408"></script>
-<script src="js/world.js?v=1795997408"></script>
-<script src="js/bosses.js?v=1795997408"></script>
+<script src="js/data.js?v=1795999281"></script>
+<script src="js/models.js?v=1795999281"></script>
+<script src="js/world.js?v=1795999281"></script>
+<script src="js/bosses.js?v=1795999281"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="js/mp.js?v=1795997408"></script>
-<script src="js/ui.js?v=1795997408"></script>
-<script src="js/game.js?v=1795997408"></script>
+<script src="js/mp.js?v=1795999281"></script>
+<script src="js/ui.js?v=1795999281"></script>
+<script src="js/game.js?v=1795999281"></script>
 <script>
 {
   const nick = document.getElementById('nickIn'), play = document.getElementById('play'), msg = document.getElementById('loadMsg');
