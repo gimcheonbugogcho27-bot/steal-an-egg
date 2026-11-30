@@ -218,3 +218,33 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 #rside { align-items: stretch; gap: 8px; max-height: calc(100vh - 260px); }
 #rside .sb { width: 78px; min-height: 70px; }
 @media (max-width: 700px), (max-height: 560px) { #rside { top: 50%; gap: 6px; } #rside .sb { width: 64px; min-height: 58px; font-size: 13px; } #rside .sb i { width: 22px; height: 18px; } }
+
+/* 채팅 */
+.chatgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.chatgrid button { min-height: 48px; border-radius: 14px; border: 3px solid #000; background: #fff; color: #1a1a2a; font-size: 17px; text-shadow: none; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.chatgrid.emo button { background: linear-gradient(#ffe680, #f59e0b); color: #3a2400; }
+#chatlog { position: fixed; left: 100px; bottom: 120px; z-index: 9; display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: 40vw; }
+#chatlog div { background: rgba(10,14,30,.7); border-radius: 10px; padding: 4px 10px; font-size: 14px; transition: opacity .6s; } #chatlog b { color: #7dd3fc; } #chatlog .out { opacity: 0; }
+/* 부화 연출 */
+#hatchFx { position: fixed; inset: 0; z-index: 45; display: none; place-items: center; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c) 45%, #0b1030), #05081a 75%); overflow: hidden; }
+#hatchFx.show { display: grid; animation: hfIn .3s ease; }
+@keyframes hfIn { from { opacity: 0; } }
+#hatchFx > * { grid-area: 1 / 1; }
+#hatchFx .rays { width: 160vmax; height: 160vmax; background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 55%, transparent) 0 8deg, transparent 8deg 20deg); opacity: 0; animation: rays 8s linear infinite, raysIn .5s ease 1.5s forwards; mask: radial-gradient(circle, #000 10%, transparent 60%); -webkit-mask: radial-gradient(circle, #000 10%, transparent 60%); }
+#hatchFx.rb .rays { background: repeating-conic-gradient(#ff5a5a 0 6deg, #ffd84a 6deg 12deg, #5aff9a 12deg 18deg, #5ac8ff 18deg 24deg, #b45aff 24deg 30deg); }
+@keyframes rays { to { transform: rotate(360deg); } } @keyframes raysIn { to { opacity: .8; } }
+#hatchFx .hegg { width: min(42vw, 220px); aspect-ratio: 100/130; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%; background: radial-gradient(circle at 35% 28%, #fff, var(--a) 35%, var(--c) 85%); box-shadow: 0 0 60px var(--c), inset -12px -18px 30px rgba(0,0,0,.25); animation: hshake 1.5s ease-in forwards; position: relative; }
+@keyframes hshake { 0% { transform: scale(.6) rotate(0); } 15% { transform: scale(1) rotate(0); } 30% { transform: rotate(-6deg); } 40% { transform: rotate(6deg); } 50% { transform: rotate(-10deg); } 58% { transform: rotate(10deg); } 66% { transform: rotate(-14deg) scale(1.03); } 74% { transform: rotate(14deg) scale(1.06); } 82% { transform: rotate(-16deg) scale(1.1); } 90% { transform: rotate(16deg) scale(1.15); } 99% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+#hatchFx .crk { position: absolute; inset: 0; width: 100%; height: 100%; } #hatchFx .crk path { fill: none; stroke: #1a1020; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 80; stroke-dashoffset: 80; animation: crk .9s ease .5s forwards; }
+@keyframes crk { to { stroke-dashoffset: 0; } }
+#hatchFx .flash { width: 100vw; height: 100vh; background: #fff; opacity: 0; pointer-events: none; animation: hflash .7s ease 1.45s; }
+@keyframes hflash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+#hatchFx .reveal { display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transform: scale(.3); animation: hrev .6s cubic-bezier(.3, 1.6, .5, 1) 1.55s forwards; padding: 0 16px; }
+@keyframes hrev { to { opacity: 1; transform: scale(1); } }
+#hatchFx .reveal img { width: min(70vw, 300px); height: min(70vw, 300px); filter: drop-shadow(0 0 30px var(--c)); animation: hbob 2s ease-in-out 2.2s infinite; }
+@keyframes hbob { 50% { transform: translateY(-10px); } }
+#hatchFx .hname { font-size: clamp(30px, 7vw, 52px); color: #fff; -webkit-text-stroke: 2px #000; text-shadow: 0 0 24px var(--c), 0 4px 0 #000; }
+#hatchFx .new { display: inline-block; background: #ff3a5a; color: #fff; font-size: .45em; padding: 2px 10px; border-radius: 10px; margin-right: 8px; vertical-align: middle; -webkit-text-stroke: 0; animation: pulse .6s infinite; }
+#hatchFx .hinfo { font-size: 18px; margin-top: 4px; } #hatchFx .hbonus { margin-top: 8px; font-size: 18px; color: #ffd84a; } #hatchFx .heq { margin-top: 6px; color: #b8c4ee; font-size: 15px; }
+#hatchFx .tap { align-self: end; margin-bottom: 28px; color: #b8c4ee; opacity: 0; animation: raysIn .4s ease 2s forwards; }
+@media (prefers-reduced-motion: reduce) { #hatchFx .rays { animation: raysIn .3s forwards; } }

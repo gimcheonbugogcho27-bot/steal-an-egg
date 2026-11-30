@@ -264,23 +264,34 @@
     if (S.money < c) { G.sfx('no'); return false; }
     S.money -= c; S.penLv = (S.penLv || 0) + 1; S.penCap += 4; G.sfx('buy'); saveLocal(); return true;
   };
-  function discover(it) {
+  function discover(it, silent) {
     const key = it.z + '-' + it.r;
-    if (S.found[key]) return;
+    if (S.found[key]) return false;
     S.found[key] = 1;
     const R = G.RAR[it.r], money = Math.max(150, G.RAR[it.r].inc * G.zoneMult(it.z) * 120);
     S.speed += R.spd; S.money += money;
-    G.ui.popup('새로운 펫 발견!', `${G.petName(it.z, it.r)} (${G.ZONES[it.z].n} · ${R.n})<br>속도 +${R.spd} · $${G.fmt(money)} 보너스`, R.c, it);
-    G.sfx('discover');
+    if (!silent) { G.ui.popup('새로운 펫 발견!', `${G.petName(it.z, it.r)} (${G.ZONES[it.z].n} · ${R.n})<br>속도 +${R.spd} · $${G.fmt(money)} 보너스`, R.c, it); G.sfx('discover'); }
+    return { spd: R.spd, money };
   }
 
   // ---------- 행동 버튼 ----------
   G.action = () => {
     const c = P.ctx; if (!c || P.steal || P.hitT > 0) return;
-    if (c.kind === 'ped') {
-      P.steal = { t: 0, dur: 0.75, c };
+    if (c.kind === 'ped' || c.kind === 'drop') {
+      P.steal = { t: 0, dur: 0.75, c, claimT: Date.now() };
       P.yaw = Math.atan2(c.x - P.x, c.z - P.z);
       G.sfx('grab');
+      if (G.MP) { if (c.kind === 'ped' && !c.ped.special) G.MP.send('claim', { id: c.ped.idx, gen: c.ped.gen || 0, t: P.steal.claimT }); if (c.kind === 'drop') G.MP.send('dclaim', { id: c.id, t: P.steal.claimT }); }
+      // 서버(Supabase)에 "내가 먼저" 기록 — 이미 누가 기록했으면 실패
+      if (c.kind === 'drop' || !c.ped.special) { const st = P.steal; const key = c.kind === 'drop' ? 'd:' + c.id : `${curCycle}:${c.ped.idx}:${c.ped.gen || 0}`; dbClaim(key, c.kind === 'drop' ? -1 : c.ped.idx, c.kind === 'drop' ? 0 : (c.ped.gen || 0)).then(ok => { st.ok = ok; }); }
+      else P.steal.ok = true;
+    } else if (c.kind === 'slap') {
+      const now = Date.now(); if (now < (P.slapReady || 0)) return;
+      P.slapReady = now + 1200; P.slapT = 0.35;
+      const o = c.o, dx = o.x - P.x, dz = o.z - P.z, d = Math.hypot(dx, dz) || 1;
+      P.yaw = Math.atan2(dx, dz);
+      G.MP.send('slap', { to: o.sid, dx: +(dx / d).toFixed(2), dz: +(dz / d).toFixed(2) });
+      W.emit(o.x, 2.5, o.z, '#ffffff', 25, 7); G.sfx('slap');
     } else if (c.kind === 'fuse') G.ui.openFuse();
     else if (c.kind === 'sell') G.ui.openSell();
     else if (c.kind === 'base') G.ui.openPets();
@@ -292,10 +303,19 @@
     }
   };
   function finishSteal(c) {
-    const ped = c.ped; if (!ped.item) return;
+    if (c.kind === 'drop') {
+      const d = drops.get(c.id); if (!d) { G.ui.toast('다른 사람이 먼저 주웠어요!', '#ffb020'); return; }
+      removeDrop(c.id); if (G.MP) G.MP.send('pick', { id: c.id });
+      setCarry({ item: d.item, src: 'ped' });
+      if (d.z > 0) G.Boss.wake(W.zoneAt(d.z));
+      G.ui.toast(`떨어진 ${itemName(d.item)}을(를) 주웠어요!`, G.RAR[d.item.r].c);
+      return;
+    }
+    const ped = c.ped; if (!ped.item) { G.ui.toast('다른 사람이 먼저 가져갔어요!', '#ffb020'); return; }
     if (ped.special) { S.taken = S.taken || {}; const cid = G.cycleId(Date.now()); if (S.taken.c !== cid) S.taken = { c: cid, p: [] }; S.taken.p.push(ped.idx); G.ui.toast(`${G.eggName(ped.zone, ped.item.r)}을(를) 훔쳤다! 보스를 피해 로비로!`, G.RAR[ped.item.r].c); }
     const it = { id: G.uid(), z: ped.item.z, r: ped.item.r, sz: ped.item.sz || 1, tr: [], h: false, t: 0 };
-    W.clearPed(ped); ped.wait = 6;
+    if (ped.special) { W.clearPed(ped); ped.emptyUntil = Date.now() + G.PED_RESPAWN; }
+    else { const g0 = ped.gen || 0; takePed(ped); if (G.MP) G.MP.send('took', { id: ped.idx, gen: g0 }); }
     setCarry({ item: it, src: 'ped' });
     G.Boss.wake(ped.zone);
     if (G.MP) G.MP.fx({ k: 'steal', r: it.r });
@@ -337,7 +357,10 @@
     // 훔치기 진행
     if (P.steal) {
       P.steal.t += dt;
-      if (P.steal.t >= P.steal.dur) { const c = P.steal.c; P.steal = null; finishSteal(c); }
+      if (P.steal.t >= P.steal.dur) {
+        if (P.steal.ok === false) cancelSteal('다른 사람이 먼저 가져갔어요!');
+        else if (P.steal.ok === true || P.steal.t > P.steal.dur + 2.5) { const c = P.steal.c; P.steal = null; finishSteal(c); }
+      }
     }
     // 로비에 들어오면 가방으로 (보스도 더 못 쫓아옴)
     if (P.carry && P.z < -1) toBag();
@@ -363,8 +386,8 @@
           if (S.pets.length >= S.penCap) { if (!it.ready) { it.ready = true; changed = true; G.ui.toast(`펫 우리가 가득 찼어요! 우리를 넓히면 ${itemName(it)}이(가) 부화해요`, '#ffb020'); } return; }
           S.slots[k] = null; it.ready = false; it.h = true; it.eq = eqCount() < G.EQUIP_MAX; S.pets.push(it); changed = true;
           const sl = myBase().slots[k]; W.emit(sl.x, 1.5, sl.z, it.r >= 6 ? 'rainbow' : G.RAR[it.r].c, 70, 11); G.sfx('hatch');
-          G.ui.toast(`부화! ${G.petName(it.z, it.r)}${it.eq ? ' (장착됨)' : ' — 펫 버튼에서 장착하세요'}`, G.RAR[it.r].c);
-          discover(it);
+          const nw = discover(it, true);
+          G.ui.hatchShow(it, nw);
         }
       });
       if (changed) { syncBase(); saveLocal(); }
@@ -375,11 +398,14 @@
     // 아바타
     avatar.position.set(P.x, P.y, P.z);
     avatar.rotation.y += angDiff(avatar.rotation.y, P.yaw) * Math.min(1, dt * 14);
-    const mode = P.steal ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle';
-    M.poseAvatar(avatar, mode, dt, mode === 'mill' ? 40 : spd, t, P.steal ? P.steal.t / P.steal.dur : 0, !!P.carry);
+    if (P.emote) { P.emote.t -= dt; if (P.emote.t <= 0 || P.moving || P.carry) P.emote = null; }
+    const mode = P.emote ? P.emote.e : P.steal || P.slapT > 0 ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle';
+    M.poseAvatar(avatar, mode, dt, mode === 'mill' ? 40 : spd, t, P.steal ? P.steal.t / P.steal.dur : P.slapT > 0 ? 0.35 : 0, !!P.carry);
     if (P.carry && P.carry.obj) { if (P.carry.obj.userData.anim) M.animPet(P.carry.obj, t); P.carry.obj.rotation.y += dt * 2; P.carry.obj.position.y = -0.2 + Math.sin(t * 6) * 0.06; }
     if (P.steal && P.steal.c.kind === 'ped' && P.steal.c.ped.obj) { const k = P.steal.t / P.steal.dur; P.steal.c.ped.obj.position.y = 1 + k * 1.5; }
     updateTrail(dt);
+    for (const d of drops.values()) { if (now > d.until) { removeDrop(d.id); continue; } d.obj.rotation.y += dt * 1.5; d.obj.position.y = 0.2 + Math.abs(Math.sin(t * 3)) * 0.4; }
+    if (P.slapT > 0) P.slapT -= dt;
     // 기지 오브젝트 애니메이션
     for (const base of W.bases) {
       if (!base.grp.visible) continue;
@@ -416,14 +442,97 @@
     if (t - lastBoard > 40) { lastBoard = t; G.cloud.top().then(rows => { if (rows.length) W.drawBoard(rows); }); }
   }
 
+  // ---------- 채팅 · 이모트 ----------
+  G.bubble = (av, text) => {
+    if (!av) return;
+    if (av.userData.bubble) { av.remove(av.userData.bubble); clearTimeout(av.userData.bubbleT); }
+    const b = M.label([{ t: text, c: '#1a1a2a' }], { s: 1.0, fs: 46, bg: 'rgba(255,255,255,0.95)' });
+    b.position.y = 6.3; av.add(b); av.userData.bubble = b;
+    av.userData.bubbleT = setTimeout(() => { av.remove(b); if (av.userData.bubble === b) av.userData.bubble = null; }, 4500);
+  };
+  G.chat = i => { const txt = G.CHAT[i]; if (!txt) return; G.bubble(avatar, txt); if (G.MP) G.MP.send('chat', { i }); G.sfx('pop'); };
+  G.emote = k => { if (P.carry) { G.ui.toast('알을 들고는 이모트를 할 수 없어요', '#ffb020'); return; } P.emote = { e: k, t: 4 }; };
+
+  // ---------- 공유 도로 알 ----------
+  async function dbClaim(k, ped, gen) {
+    const c = G.MP && G.MP.ok && G.MP.client; if (!c) return true;
+    try {
+      const { error } = await c.from('egg_claims').insert({ k: String(k).slice(0, 64), cid: curCycle, ped, gen, by: G.MP.sid, ms: Date.now() });
+      if (!error) return true;
+      return !(error.code === '23505' || /duplicate/i.test(error.message || ''));
+    } catch (e) { return true; }
+  }
+  function takePed(ped) { W.clearPed(ped); ped.gen = (ped.gen || 0) + 1; ped.emptyUntil = Date.now() + G.PED_RESPAWN; }
+  G.respawnPed = (ped) => {
+    const cid = curCycle < 0 ? G.cycleId(Date.now()) : curCycle, gen = ped.gen || 0;
+    if (gen === 0) {
+      const sp = specialMap.get(ped.idx), taken = S.taken && S.taken.c === cid ? S.taken.p : [];
+      if (sp && !taken.includes(ped.idx)) { W.spawnPedEgg(ped, sp.r, sp.sz); return; }
+    }
+    const e = G.pedEggFor(cid, ped.idx, gen, ped.zone);
+    W.spawnPedEgg(ped, e.r, e.sz);
+  };
+  let specialMap = new Map();
+  // ---------- 떨어진 알 (밀치기) ----------
+  const drops = new Map(); G.drops = drops;
+  function addDrop(id, x, z, item) {
+    if (drops.has(id)) return;
+    const obj = M.makeEgg(item.z, item.r); obj.scale.setScalar(Math.min(item.sz || 1, 1.8)); obj.position.set(x, 0, z); scene.add(obj);
+    const label = M.label([{ t: '떨어진 ' + G.RAR[item.r].n + ' 알', c: G.RAR[item.r].c }], { s: 0.7, fs: 40 }); label.position.set(x, 3, z); scene.add(label);
+    const ring = new T.Mesh(M.geo.ring, M.glowMat(G.RAR[item.r].c, 0.8)); ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(3); ring.position.set(x, 0.06, z); scene.add(ring);
+    drops.set(id, { id, x, z, item, obj, label, ring, until: Date.now() + 40000 });
+  }
+  function removeDrop(id) { const d = drops.get(id); if (!d) return; scene.remove(d.obj); scene.remove(d.label); scene.remove(d.ring); drops.delete(id); }
+  function cancelSteal(msg) { if (!P.steal) return; if (P.steal.c.kind === 'ped' && P.steal.c.ped.obj) P.steal.c.ped.obj.position.y = 1; P.steal = null; G.ui.toast(msg, '#ffb020'); G.sfx('no'); }
+  const earlier = (t, s2, myT) => t < myT || (t === myT && s2 < G.MP.sid);
+  G.onNet = (e, p, other) => {
+    const now = Date.now();
+    if (e === 'claim') {
+      if (P.steal && P.steal.c.kind === 'ped' && P.steal.c.ped.idx === p.id && (P.steal.c.ped.gen || 0) === p.gen && earlier(p.t, p.s, P.steal.claimT)) cancelSteal('다른 사람이 먼저 잡았어요!');
+    } else if (e === 'took') {
+      const ped = W.peds[p.id]; if (!ped || ped.special || (ped.gen || 0) !== p.gen) return;
+      if (P.steal && P.steal.c.kind === 'ped' && P.steal.c.ped === ped) cancelSteal('다른 사람이 먼저 가져갔어요!');
+      takePed(ped);
+    } else if (e === 'stateReq') {
+      const peds = W.peds.filter(q => (q.gen || 0) > 0).map(q => [q.idx, q.gen, q.emptyUntil || 0]);
+      const ds = [...drops.values()].map(d => [d.id, +d.x.toFixed(1), +d.z.toFixed(1), [d.item.z, d.item.r, d.item.sz || 1]]);
+      G.MP.send('state', { cid: curCycle, peds, drops: ds });
+    } else if (e === 'state') {
+      if (p.cid !== curCycle || !Array.isArray(p.peds)) return;
+      for (const [idx, gen, eu] of p.peds) { const ped = W.peds[idx]; if (!ped || gen <= (ped.gen || 0)) continue; W.clearPed(ped); ped.gen = gen; ped.emptyUntil = eu; if (now >= eu) G.respawnPed(ped); }
+      (p.drops || []).forEach(([id, x, z, a]) => { if (G.ZONES[a[0]] && G.RAR[a[1]]) addDrop(id, +x, +z, { id: G.uid(), z: a[0], r: a[1], sz: +a[2] || 1, tr: [], h: false, t: 0 }); });
+    } else if (e === 'chat') {
+      const txt = G.CHAT[p.i | 0]; if (txt && other) { G.bubble(other.av, txt); G.ui.chatLog(other.name, txt); }
+    } else if (e === 'slap') {
+      if (other) other.slapUntil = performance.now() + 350;
+      if (p.to !== G.MP.sid) return;
+      knock(+p.dx || 0, +p.dz || 0, 20); G.ui.shake(0.35); G.sfx('slap'); W.emit(P.x, 2.5, P.z, '#ffffff', 30, 8);
+      if (P.steal) P.steal = null;
+      if (P.carry) {
+        const c = dropCarry(), id = G.uid(), it = c.item;
+        const x = P.x + (Math.random() - 0.5) * 2, z = P.z + (Math.random() - 0.5) * 2;
+        addDrop(id, x, z, it); G.MP.send('drop', { id, x: +x.toFixed(1), z: +z.toFixed(1), it: [it.z, it.r, it.sz || 1] });
+        G.ui.toast(`${other ? other.name : '누군가'}에게 밀쳐져 알을 떨어뜨렸어요! 얼른 주우세요`, '#ff5a6a');
+      } else G.ui.toast(`${other ? other.name : '누군가'}에게 밀쳐졌어요!`, '#ffb020');
+    } else if (e === 'drop') {
+      const a = p.it || []; if (G.ZONES[a[0]] && G.RAR[a[1]]) addDrop(p.id, +p.x, +p.z, { id: G.uid(), z: a[0], r: a[1], sz: +a[2] || 1, tr: [], h: false, t: 0 });
+    } else if (e === 'dclaim') {
+      if (P.steal && P.steal.c.kind === 'drop' && P.steal.c.id === p.id && earlier(p.t, p.s, P.steal.claimT)) cancelSteal('다른 사람이 먼저 주웠어요!');
+    } else if (e === 'pick') {
+      if (P.steal && P.steal.c.kind === 'drop' && P.steal.c.id === p.id) cancelSteal('다른 사람이 먼저 주웠어요!');
+      removeDrop(p.id);
+    }
+  };
+
   // ---------- 밤 주기 · 특별 알 ----------
   let curCycle = -1, wasNight = false;
   function spawnSpecials(cid, announce) {
     const taken = S.taken && S.taken.c === cid ? S.taken.p : [];
     const list = G.specialEggs(cid, 5);
+    specialMap = new Map(list.map(e => [e.ped, e]));
+    W.peds.forEach(p => { p.gen = 0; p.emptyUntil = 0; G.respawnPed(p); });
     list.forEach((e, i) => {
       const ped = W.peds[e.ped]; if (!ped || taken.includes(ped.idx)) return;
-      W.spawnPedEgg(ped, e.r, e.sz);
       if (announce) setTimeout(() => G.ui.alert(`${G.ZONES[e.z].n}에 ${G.RAR[e.r].n} ${G.eggName(e.z, e.r)} 등장!`, G.RAR[e.r].c), 600 + i * 2600);
     });
     if (announce) G.sfx('discover');
@@ -433,7 +542,7 @@
     G.nightK += ((night ? 1 : 0) - (G.nightK || 0)) * Math.min(1, dt * 2);
     if (cid !== curCycle) {
       const first = curCycle < 0; curCycle = cid;
-      if (!first) W.peds.forEach(p => W.spawnPedEgg(p));
+      drops.forEach((d, id) => removeDrop(id));
       spawnSpecials(cid, !first || night);
       if (!first) { G.ui.alert('밤이 되었어요! 알이 새로 바뀌고 부화 30배!', '#8fa8ff'); G.sfx('zone'); }
     }
@@ -441,14 +550,17 @@
     wasNight = night;
   }
   G.nightK = 0;
-  function mode0() { return P.steal ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle'; }
+  function mode0() { return P.emote && !P.moving ? P.emote.e : P.steal || P.slapT > 0 ? 'steal' : !P.ground ? 'jump' : P.mill >= 0 && S.mills[P.mill] ? 'mill' : P.moving ? 'run' : 'idle'; }
   G.avatar = () => avatar;
   function findCtx() {
     if (P.steal) return null;
     if (!P.carry) {
+      for (const d of drops.values()) if (Math.hypot(d.x - P.x, d.z - P.z) < 2.6) return { kind: 'drop', id: d.id, x: d.x, z: d.z, label: `떨어진 ${G.RAR[d.item.r].n} 알 줍기` };
+      if (G.MP && G.MP.ok) { let bo = null, bd2 = 3.4; for (const o of G.MP.others.values()) { if (!o.av.visible) continue; const d = Math.hypot(o.x - P.x, o.z - P.z); if (d < bd2 && (o.carryKey || !bo)) { bd2 = d; bo = o; } } if (bo && bo.carryKey) return { kind: 'slap', o: bo, label: `${bo.name} 밀치기!` }; if (bo) P.slapCand = bo; else P.slapCand = null; }
       let best = null, bd = 3;
       if (P.z > 0) for (const p of W.peds) { if (!p.item) continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < bd) { bd = d; best = { kind: 'ped', ped: p, x: p.x, z: p.z, label: `${G.RAR[p.item.r].n} 알 훔치기` }; } }
       if (best) return best;
+      if (P.slapCand) return { kind: 'slap', o: P.slapCand, label: `${P.slapCand.name} 밀치기` };
     }
     if (P.mill >= 0 && !S.mills[P.mill]) { const m = W.mills[P.mill]; return { kind: 'mill', i: P.mill, x: m.x, z: m.z, label: `Lv.${P.mill + 1} 해금 $${G.fmt(G.MILLS[P.mill].cost)}` }; }
     for (const it of W.interact) if (Math.hypot(it.x - P.x, it.z - P.z) < it.r) return { kind: it.kind, label: it.label };

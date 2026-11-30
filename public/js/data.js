@@ -113,10 +113,10 @@ G.incomeText = it => it.h ? '$' + G.fmt(G.fullIncome(it)) + '/s' : '부화하면
 G.sellOf = it => Math.floor(G.RAR[it.r].inc * G.zoneMult(it.z) * G.traitMult(it.tr) * (it.sz || 1) * (it.h ? 80 : 40));
 G.petName = (z, r) => G.ZONES[z].pets[r];
 
-G.rollRarity = z => {
+G.rollRarity = (z, rnd = Math.random) => {
   // 평소에는 코스믹(4)까지만
   const w = G.RAR.map((R, r) => r > 4 ? 0 : R.w * Math.exp(z * 0.085 * r * (1 + z * 0.01)));
-  let s = w.reduce((a, b) => a + b, 0) * Math.random();
+  let s = w.reduce((a, b) => a + b, 0) * rnd();
   for (let r = 0; r < w.length; r++) { s -= w[r]; if (s <= 0) return r; }
   return 0;
 };
@@ -176,3 +176,11 @@ G.specialEggs = (cid, pedsPerZone) => {
 };
 G.eggName = (z, r) => G.petName(z, r) + ' 알';
 G.EQUIP_MAX = 8;
+
+// 공유 도로 알: (밤 주기, 받침대 번호, 세대)가 같으면 누구에게나 같은 알
+G.pedEggFor = (cid, idx, gen, zone) => { const R = G.rng(cid * 100003 + idx * 7919 + gen * 104729 + 17); R(); return { r: G.rollRarity(zone, R), sz: G.rollSize(R) }; };
+G.PED_RESPAWN = 6000;
+
+// 채팅(정해진 문구만) · 이모트
+G.CHAT = ['안녕!', '같이 하자!', '고마워!', '조심해!', '보스 온다!', '도와줘!', '축하해!', 'ㅋㅋㅋ', '대박!', '내 기지 구경 와!', '어디 있어?', '잘 가!'];
+G.EMOTES = [{ k: 'wave', n: '손 흔들기' }, { k: 'dance', n: '춤추기' }, { k: 'clap', n: '박수' }, { k: 'cheer', n: '만세' }];

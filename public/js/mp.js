@@ -14,13 +14,14 @@
     try {
       const client = window.supabase.createClient(G.SUPA.url, G.SUPA.key, { realtime: { params: { eventsPerSecond: 30 } } });
       const ch = client.channel('steal-egg-world', { config: { presence: { key: sid }, broadcast: { self: false } } });
-      MP.ch = ch;
+      MP.ch = ch; MP.client = client;
       ch.on('broadcast', { event: 'p' }, ({ payload }) => onPos(payload));
       ch.on('broadcast', { event: 'base' }, ({ payload }) => onBase(payload));
       ch.on('broadcast', { event: 'fx' }, ({ payload }) => onFx(payload));
+      ch.on('broadcast', { event: 'g' }, ({ payload }) => { if (payload && payload.s !== sid && G.onNet) G.onNet(payload.e, payload, MP.others.get(payload.s)); });
       ch.on('presence', { event: 'sync' }, () => onSync());
       ch.subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') { MP.ok = true; await ch.track({ name: G.S().name, at: joinedAt }); MP.sendBase(); G.ui.net('온라인'); }
+        if (status === 'SUBSCRIBED') { MP.ok = true; await ch.track({ name: G.S().name, at: joinedAt }); MP.sendBase(); G.ui.net('온라인'); setTimeout(() => MP.send('stateReq'), 1200); }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { MP.ok = false; G.ui.net('연결 끊김'); }
       });
     } catch (e) { console.warn('MP', e); G.ui.net('혼자 하기'); }
@@ -111,6 +112,8 @@
     const S = G.S();
     MP.ch.send({ type: 'broadcast', event: 'base', payload: { s: sid, n: S.name, slots: S.slots.map(it => it ? [it.z, it.r, 0, it.tr || [], it.sz || 1] : null), pets: S.pets.filter(q => q.eq).map(q => [q.z, q.r, 1, q.tr || [], q.sz || 1]) } });
   };
+  // 게임 이벤트 보내기 (claim, took, slap, drop, pick, stateReq, state)
+  MP.send = (e, payload = {}) => { if (MP.ok) MP.ch.send({ type: 'broadcast', event: 'g', payload: { s: sid, e, ...payload } }); };
   MP.fx = (payload) => { if (MP.ok) MP.ch.send({ type: 'broadcast', event: 'fx', payload: { s: sid, ...payload } }); };
 
   const ang = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };

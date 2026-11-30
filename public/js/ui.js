@@ -37,6 +37,10 @@
       zone: () => tone(440, 0.4, 'sine', 0.06, 880),
       fuse: () => { tone(200, 2.4, 'sawtooth', 0.05, 1600); noise(2.4, 0.06, 2000); },
       thunder: () => noise(1.2, 0.35, 300),
+      slap: () => { noise(0.12, 0.5, 2500); tone(180, 0.12, 'square', 0.08, 90); },
+      pop: () => tone(880, 0.08, 'sine', 0.08, 1320),
+      crack: () => { noise(0.08, 0.35, 4000); tone(1200, 0.05, 'square', 0.05, 600); },
+      reveal: () => { noise(0.4, 0.25, 6000); [523, 784, 1046, 1568, 2093].forEach((f, i) => tone(f, 0.5, 'triangle', 0.08, null, i * 0.07)); },
       roar: () => { noise(1.1, 0.5, 400); tone(90, 1.0, 'sawtooth', 0.14, 45); tone(140, 0.8, 'square', 0.06, 70, 0.1); },
       no: () => tone(220, 0.2, 'square', 0.06, 160)
     }[k] || (() => { }))();
@@ -74,6 +78,7 @@
     $('#btnPet').onclick = () => UI.openPets();
     $('#btnPen').onclick = () => { if (G.expandPen()) { UI.toast('펫 우리가 넓어졌어요! +4칸', '#7dffb0'); } else UI.toast(`우리 넓히기에 $${G.fmt(G.penCost())}이 필요해요`, '#ff5a6a'); };
     $('#btnRank').onclick = () => UI.openRank();
+    $('#btnChat').onclick = () => UI.openChat();
     $('#btnSet').onclick = () => UI.openSettings();
     const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
     press($('#btnJump'), () => G.jump());
@@ -112,6 +117,37 @@
     if (G.ui.liveRefresh) G.ui.liveRefresh();
   };
   UI.net = st => { UI.netState = st; };
+  // 채팅 · 이모트 창
+  UI.openChat = () => {
+    open('채팅 · 이모트', `<p class="hint">정해진 말만 보낼 수 있어요. 머리 위에 말풍선이 떠요.</p><div class="chatgrid">${G.CHAT.map((t, i) => `<button data-c="${i}">${esc(t)}</button>`).join('')}</div><h4 class="sub">이모트</h4><div class="chatgrid emo">${G.EMOTES.map(e => `<button data-e="${e.k}">${esc(e.n)}</button>`).join('')}</div>`, 'chat');
+    body().querySelectorAll('[data-c]').forEach(b => b.onclick = () => { G.chat(+b.dataset.c); UI.close(); });
+    body().querySelectorAll('[data-e]').forEach(b => b.onclick = () => { G.emote(b.dataset.e); if (G.MP) G.MP.send('chat', { i: -1 }); UI.close(); });
+  };
+  UI.chatLog = (name, txt) => {
+    const el = $('#chatlog'); const d = document.createElement('div'); d.innerHTML = `<b>${esc(name)}</b> ${esc(txt)}`; el.appendChild(d);
+    while (el.children.length > 4) el.firstChild.remove();
+    setTimeout(() => d.classList.add('out'), 6000); setTimeout(() => d.remove(), 6600);
+  };
+  // 알 부화 연출: 흔들림 → 금 → 빛 → 펫 등장
+  const hq = []; let hOn = false;
+  UI.hatchShow = (it, nw) => { hq.push({ it, nw }); if (!hOn) nextHatch(); };
+  function nextHatch() {
+    const q = hq.shift(); if (!q) { hOn = false; return; } hOn = true;
+    const { it, nw } = q, R = G.RAR[it.r], Z = G.ZONES[it.z], el = $('#hatchFx');
+    const rainbow = it.r >= 6;
+    el.style.setProperty('--c', R.c); el.style.setProperty('--a', Z.ac);
+    el.className = 'show' + (rainbow ? ' rb' : '');
+    el.innerHTML = `<div class="rays"></div><div class="hegg"><svg class="crk" viewBox="0 0 100 130"><path d="M50 18 L44 40 L56 52 L46 70 L58 86" /><path d="M30 60 L42 66 L36 80" /><path d="M72 50 L62 60 L70 72" /></svg></div><div class="flash"></div>
+      <div class="reveal"><img src="${UI.petThumb(it.z, it.r)}" alt=""><div class="hname">${nw ? '<span class="new">NEW!</span>' : ''}${esc(G.petName(it.z, it.r))}</div>
+      <div class="hinfo"><b style="color:${R.c}">${R.n}</b> · ${esc(Z.n)} · ${G.sizeText(it.sz)} · $${G.fmt(G.fullIncome(it))}/s</div>
+      ${nw ? `<div class="hbonus">도감 등록! 속도 +${nw.spd} · $${G.fmt(nw.money)}</div>` : ''}<div class="heq">${it.eq ? '장착되었어요' : '펫 버튼에서 장착하세요'}</div></div><small class="tap">눌러서 닫기</small>`;
+    [500, 900, 1250].forEach(ms => setTimeout(() => G.sfx('crack'), ms));
+    setTimeout(() => { G.sfx('reveal'); if (nw) G.sfx('discover'); }, 1550);
+    let done = false;
+    const close = () => { if (done) return; done = true; el.className = ''; setTimeout(nextHatch, 300); };
+    setTimeout(() => { el.onclick = close; }, 1700);
+    setTimeout(close, nw ? 5200 : 4000);
+  }
   // 화면 위 큰 알림 (특별 알 등장 등)
   const alertQ = []; let alertOn = false;
   UI.alert = (msg, c) => { alertQ.push({ msg, c }); if (!alertOn) nextAlert(); };

@@ -328,6 +328,10 @@
     if (mode === 'run' || mode === 'mill') { lL = s * 0.95; lR = -s * 0.95; aL = -s * 0.9; aR = s * 0.9; lean = 0.12; bob = Math.abs(Math.cos(u.phase)) * 0.16; }
     else if (mode === 'jump') { lL = -0.7; lR = 0.35; aL = -2.4; aR = -2.4; }
     else { aL = Math.sin(t * 1.6) * 0.05; aR = -aL; bob = Math.sin(t * 2) * 0.03; }
+    if (mode === 'wave') { aR = -2.9; aL = 0.05; }
+    else if (mode === 'dance') { const q = Math.sin(t * 8); aL = -1.6 + q * 0.9; aR = -1.6 - q * 0.9; lL = q * 0.45; lR = -q * 0.45; bob = Math.abs(q) * 0.25; lean = 0; }
+    else if (mode === 'clap') { aL = aR = -1.35; }
+    else if (mode === 'cheer') { const q = Math.abs(Math.sin(t * 6)); aL = aR = -2.9; bob = q * 0.45; lL = lR = -0.35 * q; }
     if (mode === 'steal') {
       const k = stealK; // 0~1
       if (k < 0.55) { const q = k / 0.55; aL = aR = -1.4 * q; lean = 0.55 * q; lL = lR = -0.4 * q; bob = -0.35 * q; }
@@ -337,6 +341,10 @@
     u.legL.rotation.x = L(u.legL.rotation.x, lL); u.legR.rotation.x = L(u.legR.rotation.x, lR);
     u.armL.rotation.x = L(u.armL.rotation.x, aL); u.armR.rotation.x = L(u.armR.rotation.x, aR);
     u.armL.rotation.z = carrying || mode === 'steal' ? 0.18 : 0.05; u.armR.rotation.z = -u.armL.rotation.z;
+    if (mode === 'wave') u.armR.rotation.z = -0.35 - Math.sin(t * 10) * 0.45;
+    else if (mode === 'clap') { const c = Math.abs(Math.sin(t * 14)) * 0.5; u.armL.rotation.z = c; u.armR.rotation.z = -c; }
+    else if (mode === 'dance') { u.torso.rotation.y = Math.sin(t * 4) * 0.35; u.headP.rotation.y = Math.sin(t * 4) * 0.3; }
+    if (mode !== 'dance') { u.torso.rotation.y = 0; u.headP.rotation.y = 0; }
     u.torso.rotation.x = L(u.torso.rotation.x, lean); u.headP.rotation.x = L(u.headP.rotation.x, lean * 0.6);
     u.torso.position.y = 1.8 + bob; u.headP.position.y = 2.4 + bob;
     u.armL.position.y = u.armR.position.y = 2.32 + bob;

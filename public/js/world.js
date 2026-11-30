@@ -408,7 +408,7 @@
     }
     // 받침대 알 회전 & 재생성
     for (const p of W.peds) {
-      if (!p.item) { p.wait -= dt; if (p.wait <= 0 && Math.abs(p.z - pz) > 30) W.spawnPedEgg(p); else if (p.wait <= -10) W.spawnPedEgg(p); continue; }
+      if (!p.item) { if (Date.now() >= (p.emptyUntil || 0) && G.respawnPed) G.respawnPed(p); continue; }
       if (!p.grp.parent.visible) continue;
       p.obj.rotation.y += dt * 0.8; p.obj.position.y = 1.0 + Math.sin(t * 2 + p.x) * 0.15;
       if (p.obj.userData.r === 7) p.obj.userData.mat.emissive.setHSL((t * 0.2) % 1, 1, 0.5);
