@@ -344,10 +344,11 @@
     if (P.kx) { P.x += P.kx * dt; P.z += P.kz * dt; P.kx *= 0.9; P.kz *= 0.9; if (Math.abs(P.kx) + Math.abs(P.kz) < 0.3) P.kx = P.kz = 0; }
     if (input.jump && P.ground && !busy) { P.vy = 15; P.ground = false; G.sfx('jump'); }
     input.jump = false;
+    if (G.fly) { P.vy = 0; P.ground = false; P.y = Math.max(0, P.y + ((keys.Space ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 1 : 0)) * 12 * dt); }
     P.vy -= 42 * dt; P.y += P.vy * dt;
     if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; }
     if (P.hitT > 0) P.hitT -= dt;
-    W.collide(P, oldZ);
+    if (!G.noclip) W.collide(P, oldZ);
     // 장애물
     if (P.z > 0 && P.hitT <= 0) {
       const h = W.hitHazard(P.x, P.y, P.z);
@@ -522,6 +523,8 @@
       const a = p.it || []; if (G.ZONES[a[0]] && G.RAR[a[1]]) addDrop(p.id, +p.x, +p.z, { id: G.uid(), z: a[0], r: a[1], sz: +a[2] || 1, tr: [], h: false, t: 0 });
     } else if (e === 'dclaim') {
       if (P.steal && P.steal.c.kind === 'drop' && P.steal.c.id === p.id && earlier(p.t, p.s, P.steal.claimT)) cancelSteal('다른 사람이 먼저 주웠어요!');
+    } else if (e === 'admin') {
+      if (p.to === 'all' || p.to === G.MP.sid) G.Admin.apply(p, true);
     } else if (e === 'pick') {
       if (P.steal && P.steal.c.kind === 'drop' && P.steal.c.id === p.id) cancelSteal('다른 사람이 먼저 주웠어요!');
       removeDrop(p.id);
