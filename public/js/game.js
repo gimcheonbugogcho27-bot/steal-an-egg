@@ -302,7 +302,7 @@
     else if (c.kind === 'mill') {
       const m = G.MILLS[c.i];
       if (S.money < m.cost) { G.ui.toast('돈이 부족해요', '#ff5a6a'); G.sfx('no'); return; }
-      S.money -= m.cost; S.mills[c.i] = true; W.setMillLabel(W.mills[c.i], true);
+      S.money -= m.cost; S.mills[c.i] = true; W.setMillLabel(W.mills[c.i], true); G.saveNow();
       G.ui.toast(`러닝머신 Lv.${c.i + 1} 해금!`, G.MILL_COLORS[c.i]); G.sfx('buy'); W.emit(c.x, 2, c.z, G.MILL_COLORS[c.i], 50);
     }
   };
@@ -599,15 +599,15 @@
   }
 
   // ---------- 상점/퓨즈/판매 동작 (UI에서 호출) ----------
-  G.buyTrait = i => { const c = G.TRAITS[i].cost; if (S.money < c) return false; S.money -= c; S.inv[i]++; G.sfx('buy'); return true; };
-  G.buyTrail = i => { if (S.trails[i]) { S.trail = S.trail === i ? -1 : i; return true; } const c = G.TRAILS[i].cost; if (S.money < c) return false; S.money -= c; S.trails[i] = true; S.trail = i; G.sfx('buy'); return true; };
+  G.buyTrait = i => { const c = G.TRAITS[i].cost; if (S.money < c) return false; S.money -= c; S.inv[i]++; G.sfx('buy'); G.saveNow(); return true; };
+  G.buyTrail = i => { if (S.trails[i]) { S.trail = S.trail === i ? -1 : i; G.saveNow(); return true; } const c = G.TRAILS[i].cost; if (S.money < c) return false; S.money -= c; S.trails[i] = true; S.trail = i; G.sfx('buy'); G.saveNow(); return true; };
   // 특성: 펫(id) 또는 둥지 알
   G.applyTrait = (id, ti) => {
     const it = S.pets.find(p => p.id === id) || S.slots.find(e => e && e.id === id); if (!it || S.inv[ti] <= 0) return '없음';
     it.tr = it.tr || [];
     if (it.tr.includes(ti)) return '이미 바른 변이';
     if (it.tr.length >= 3) return '변이는 최대 3개';
-    S.inv[ti]--; it.tr.push(ti); syncBase();
+    S.inv[ti]--; it.tr.push(ti); syncBase(); G.saveNow();
     const b = myBase(); W.emit(b.x, 2, b.z, G.TRAITS[ti].c === 'rainbow' ? 'rainbow' : G.TRAITS[ti].c, 60); G.sfx('buy');
     return '';
   };
