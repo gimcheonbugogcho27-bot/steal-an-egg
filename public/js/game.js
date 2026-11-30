@@ -345,11 +345,13 @@
     if (P.kx) { P.x += P.kx * dt; P.z += P.kz * dt; P.kx *= 0.9; P.kz *= 0.9; if (Math.abs(P.kx) + Math.abs(P.kz) < 0.3) P.kx = P.kz = 0; }
     if (input.jump && P.ground && !busy) { P.vy = 15; P.ground = false; G.sfx('jump'); }
     input.jump = false;
-    if (G.fly) { P.vy = 0; P.ground = false; P.y = Math.max(0, P.y + ((keys.Space ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 1 : 0)) * 12 * dt); }
+    if (G.fly) { P.vy = 0; P.ground = false; P.y = Math.max(0, P.y + (((keys.Space || G.flyUp) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || G.flyDown) ? 1 : 0)) * 12 * dt); }
     P.vy -= 42 * dt; P.y += P.vy * dt;
     if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; }
     if (P.hitT > 0) P.hitT -= dt;
     if (!G.noclip) W.collide(P, oldZ);
+    // 밤에는 알 훔치는 구역(입구 z>0) 출입 금지: 들어가려 하면 입구에서 밀어냄
+    if (G.isNight(Date.now()) && P.z > 0) { P.z = 0; G.ui.toastOnce('night', '밤에는 알 구역에 들어갈 수 없어요', '#ffb020'); }
     // 장애물
     if (P.z > 0 && P.hitT <= 0) {
       const h = W.hitHazard(P.x, P.y, P.z);

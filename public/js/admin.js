@@ -108,10 +108,20 @@
     $('#admMe2').onclick = () => send('me', { cmd: 'double' });
     $('#admHatch').onclick = () => send('me', { cmd: 'hatch' });
     $('#admSpeedMax').onclick = () => send('me', { cmd: 'speed', n: 1e6 });
-    $('#admFly').onclick = () => { G.fly = !G.fly; A.panel(); };
+    $('#admFly').onclick = () => { G.fly = !G.fly; document.body.classList.toggle('flying', G.fly); A.panel(); };
     $('#admNoclip').onclick = () => { G.noclip = !G.noclip; A.panel(); };
     $('#admRefresh').onclick = () => A.panel();
   };
+
+  // 모바일 상승/하강 버튼 (비행 중에만 보임)
+  const holdBtn = (id, key) => {
+    const el = document.getElementById(id); if (!el) return;
+    const on = e => { e.preventDefault(); G[key] = true; };
+    const off = () => { G[key] = false; };
+    el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
+    el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
+  };
+  holdBtn('btnUp', 'flyUp'); holdBtn('btnDown', 'flyDown');
 
   // 화면 구석의 관리자 버튼 (설정 밖)
   const fab = document.createElement('button');
