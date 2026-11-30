@@ -213,3 +213,8 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 .ghostbtn { background: rgba(255,255,255,.12) !important; }
 #btnAct { bottom: 54px; }
 @media (max-width: 700px) { #rside { top: 46%; } .sb.pen { width: 60px; min-height: 58px; } }
+
+/* 오른쪽 버튼 세로 정렬 */
+#rside { align-items: stretch; gap: 8px; max-height: calc(100vh - 260px); }
+#rside .sb { width: 78px; min-height: 70px; }
+@media (max-width: 700px), (max-height: 560px) { #rside { top: 50%; gap: 6px; } #rside .sb { width: 64px; min-height: 58px; font-size: 13px; } #rside .sb i { width: 22px; height: 18px; } }
