@@ -94,7 +94,8 @@
     if (G.MP) G.MP.init();
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      // 브라우저가 과거 시각을 주는 경우가 있어 0~0.05초로 제한 (음수면 조명이 폭주해 화면이 하얗게 됨)
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = Math.max(last, now); t += dt;
       try { update(dt); } catch (e) { console.error(e); }
       renderer.render(scene, camera);
       requestAnimationFrame(loop);

@@ -376,7 +376,7 @@
   W.update = (dt, t, px, pz, cam) => {
     const zi = W.zoneAt(pz);
     const Z = zi < 0 ? G.LOBBY : G.ZONES[zi];
-    const k = 1 - Math.exp(-dt * 2.2);
+    const k = Math.min(1, Math.max(0, 1 - Math.exp(-Math.max(0, dt) * 2.2)));
     const su = W.sky.material.uniforms;
     const nk = G.nightK || 0;
     su.top.value.lerp(cTmp.set(Z.st).lerp(cTmp2.set('#03061a'), nk), k); su.bot.value.lerp(cTmp.set(Z.sb).lerp(cTmp2.set('#1a2458'), nk), k);
@@ -384,7 +384,8 @@
     const far = (zi >= 0 && FOGFAR[Z.prop]) || 260;
     W.scene.fog.far += (far - W.scene.fog.far) * k; W.scene.fog.near = W.scene.fog.far * 0.22;
     W.sun.color.lerp(cTmp.set(Z.sun).lerp(cTmp2.set('#8fa8ff'), nk), k);
-    W.sunI = (W.sunI ?? 2.6) + (Z.si - (W.sunI ?? 2.6)) * k;
+    if (!isFinite(W.sunI) || W.sunI < 0 || W.sunI > 6) W.sunI = Z.si;
+    W.sunI = W.sunI + (Z.si - W.sunI) * k;
     W.hemi.color.lerp(cTmp.set(Z.sb), k); W.hemi.groundColor.lerp(cTmp2.set(Z.g), k);
     const night = zi >= 0 && ['cosmic', 'thunder', 'magic', 'alien', 'deepsea', 'tundra'].includes(Z.prop);
     W.stars.material.opacity += (Math.max(night && Z.prop !== 'deepsea' ? 1 : 0, nk) - W.stars.material.opacity) * k;
