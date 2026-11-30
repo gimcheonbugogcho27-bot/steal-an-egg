@@ -189,7 +189,7 @@ G.PED_RESPAWN = 6000;
 // 채팅(정해진 문구만) · 이모트
 G.CHAT = ['안녕!', '같이 하자!', '고마워!', '조심해!', '보스 온다!', '도와줘!', '축하해!', 'ㅋㅋㅋ', '대박!', '내 기지 구경 와!', '어디 있어?', '잘 가!'];
 G.EMOTES = [
-  { k: 'take', n: 'I을 가져가', hot: 1 }, { k: 'bad', n: 'BAD', hot: 1 }, { k: 'terminal', n: '터미널 댄스', hot: 1 }, { k: 'flounder', n: '물 만난 광어', hot: 1 },
+  { k: 'take', n: 'L을 가져가', hot: 1 }, { k: 'bad', n: 'BAD', hot: 1 }, { k: 'terminal', n: '터미널 댄스', hot: 1 }, { k: 'flounder', n: '물 만난 광어', hot: 1 },
   { k: 'parapara', n: '파라파라', hot: 1 }, { k: 'slickback', n: '슬릭백', hot: 1 }, { k: 'catch', n: '캐치캐치', hot: 1 }, { k: 'happy', n: '일단 행복해지는 춤', hot: 1 },
   { k: 'wave', n: '손 흔들기' }, { k: 'dance', n: '기본 춤' }, { k: 'clap', n: '박수' }, { k: 'cheer', n: '만세' }
 ];
@@ -198,12 +198,12 @@ G.EMOTES = [
   const S = Math.sin, C = Math.cos, A = Math.abs;
   const beat = (t, bpm) => (t * bpm / 60) % 1;
   G.DANCE = {
-    // I을 가져가: 가슴에 손 모았다가(나!) 두 손을 앞으로 쭉 내미는 "가져가" 동작
-    take: t => { const b = (t * 1.1) % 2, give = b > 1, k = A(S(t * 6.9)); return give ? { aL: -1.55, aR: -1.55, aLz: 0.15, aRz: -0.15, lean: 0.15, bob: k * 0.15, lL: -0.25, ty: 0 } : { aL: -0.9, aR: -0.9, aLz: 0.75, aRz: -0.75, bob: k * 0.22, hz: S(t * 3.5) * 0.15, lean: -0.08 }; },
-    // BAD: 팔짱 낀 자세 ↔ 한 손 들어 포인트, 무릎 바운스 + 고개 까딱
-    bad: t => { const b = Math.floor(t * 2.2) % 4, k = A(S(t * 6.9)); return b < 2 ? { aL: -1.25, aR: -1.25, aLz: 0.95, aRz: -0.95, bob: -k * 0.2, lL: -0.2 * k, lR: -0.2 * k, hz: 0.25, ty: 0.25 } : { aL: -0.4, aR: -2.7, aLz: 0.1, aRz: -0.35, bob: -k * 0.2, hz: -0.2, ty: -0.3, lLz: 0.15, lRz: -0.15 }; },
-    // 터미널 댄스: 로봇처럼 끊어지는 동작 (박자마다 자세가 탁탁 바뀜)
-    terminal: t => { const P = [[-1.57, 0, 0.0, -1.2], [0, -1.57, 1.2, 0], [-2.9, -2.9, 0, 0], [-1.57, -1.57, 1.3, -1.3], [0, 0, 0.2, -0.2], [-1.0, -2.2, 0.6, -0.4]]; const p = P[Math.floor(t * 3) % P.length]; return { aL: p[0], aR: p[1], aLz: p[2], aRz: p[3], ty: (Math.floor(t * 3) % 3 - 1) * 0.45, hz: (Math.floor(t * 1.5) % 2 ? 0.2 : -0.2), bob: (Math.floor(t * 6) % 2) * 0.08 }; },
+    // L을 가져가: 엄지·검지 L자를 이마에 대고(오른손), 다리를 번갈아 옆으로 차며 깡총
+    take: t => { const q = Math.floor(t * 4) % 2, j = A(S(t * 12.6)); return { aR: -2.75, aRz: 0.7, aL: -0.5 + S(t * 12.6) * 0.4, aLz: 0.35, lLz: q ? -0.85 : 0, lRz: q ? 0 : 0.85, lL: q ? -0.2 : 0, lR: q ? 0 : -0.2, bob: j * 0.28, hz: q ? 0.12 : -0.12, lean: -0.05 }; },
+    // BAD (가슴춤): 제자리에서 양팔을 들어 올린 채 가슴을 앞뒤로 튕김 + 중간중간 팔·다리 흔드는 스텝
+    bad: t => { const step = Math.floor(t / 2) % 2 === 1, b = beat(t, 128); if (step) { const q = S(t * 13.4); return { aL: -0.6 + q * 0.6, aR: -0.6 - q * 0.6, aLz: 0.3, aRz: -0.3, lL: q * 0.35, lR: -q * 0.35, lLz: -0.15, lRz: 0.15, bob: A(q) * 0.18, ty: q * 0.15 }; } const pop = b < 0.25 ? 1 - b * 4 : 0; return { aL: -2.75, aR: -2.75, aLz: -0.35, aRz: 0.35, lean: -0.3 * pop + 0.05, bob: pop * 0.12, hz: 0.12, hy: 0.15, lLz: -0.12, lRz: 0.12 }; },
+    // 터미널 댄스: 엉덩이를 뒤로 쭉 빼고(상체 숙임·무릎 굽힘) 리듬에 맞춰 엉덩이를 좌우로 흔듦
+    terminal: t => { const q = S(t * 12.6), up = Math.floor(t / 2.4) % 2; return { lean: 0.75, lL: 0.55, lR: 0.55, lLz: -0.18 + q * 0.12, lRz: 0.18 + q * 0.12, aL: -0.55, aR: -0.55, aLz: 0.25, aRz: -0.25, ty: q * 0.45, hy: -q * 0.2, bob: -0.35 + A(q) * 0.08, hz: up ? 0.15 : -0.1 }; },
     // 물 만난 광어: 몸을 납작 숙이고 팔을 지느러미처럼 파닥, 펄떡 점프
     flounder: t => { const f = S(t * 18), j = A(S(t * 4.5)); return { lean: 0.95, aL: -0.4, aR: -0.4, aLz: 1.1 + f * 0.5, aRz: -1.1 - f * 0.5, lL: -0.5 + f * 0.3, lR: -0.5 - f * 0.3, bob: j * 0.6 - 0.2, hz: f * 0.15, ty: S(t * 4.5) * 0.4 }; },
     // 파라파라: 두 팔을 머리 위에서 박자 맞춰 좌우로
