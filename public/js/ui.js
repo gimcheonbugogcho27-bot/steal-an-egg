@@ -107,7 +107,7 @@
     $('#btnPet').querySelector('small').textContent = `${G.eqCount()}/${G.EQUIP_MAX} 장착`;
     $('#btnPen').querySelector('small').textContent = `${S.pets.length}/${S.penCap}`;
     $('#btnPen').querySelector('em').textContent = `+4 $${G.fmt(G.penCost())}`;
-    $('#online').textContent = (G.room ? G.room + '반 · ' : '') + (G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…'));
+    $('#online').textContent = (G.room ? G.roomLabel() + ' · ' : '') + (G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…'));
     const B = G.Boss.active, bb = $('#bossBar');
     if (B && (B.state === 'chase' || B.state === 'roar')) {
       const d = Math.hypot(P.x - B.x, P.z - B.zz);
@@ -391,7 +391,7 @@
 
   // 랭킹
   UI.openRank = async () => {
-    open(G.room ? `랭킹 · ${esc(G.room)}반` : '랭킹 · 전체', '<p class="hint">불러오는 중…</p>', 'rank');
+    open(G.room ? `랭킹 · ${esc(G.roomLabel())}` : '랭킹 · 전체', '<p class="hint">불러오는 중…</p>', 'rank');
     G.cloud.save();
     const rows = await G.cloud.top();
     if (!$('#modal').classList.contains('rank')) return;

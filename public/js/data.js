@@ -220,3 +220,4 @@ G.EMOTES = [
 // 반 코드: 같은 코드끼리만 같은 세상·같은 랭킹
 G.cleanRoom = r => String(r || '').replace(/[^0-9A-Za-z가-힣_-]/g, '').slice(0, 12);
 G.room = G.cleanRoom(G.ls.get('egg_room') || '');
+G.roomLabel = () => G.room ? (G.room.endsWith('반') ? G.room : G.room + '반') : '';
