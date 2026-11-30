@@ -89,10 +89,10 @@ G.TRAILS = [
 
 // 러닝머신 13단계: g = 초당 속도 증가, cost = 해금 비용
 G.MILLS = [
-  { g: 1, cost: 0 }, { g: 2, cost: 300 }, { g: 4, cost: 2e3 }, { g: 7, cost: 1e4 },
-  { g: 12, cost: 5e4 }, { g: 20, cost: 2.5e5 }, { g: 35, cost: 1.2e6 }, { g: 60, cost: 6e6 },
-  { g: 100, cost: 3e7 }, { g: 170, cost: 1.5e8 }, { g: 300, cost: 8e8 }, { g: 500, cost: 4e9 },
-  { g: 900, cost: 2e10 }
+  { g: 3, cost: 0 }, { g: 15, cost: 300 }, { g: 80, cost: 2e3 }, { g: 400, cost: 1e4 },
+  { g: 2e3, cost: 5e4 }, { g: 1e4, cost: 2.5e5 }, { g: 5e4, cost: 1.2e6 }, { g: 2.5e5, cost: 6e6 },
+  { g: 1.2e6, cost: 3e7 }, { g: 6e6, cost: 1.5e8 }, { g: 3e7, cost: 8e8 }, { g: 1.5e8, cost: 4e9 },
+  { g: 1e9, cost: 2e10 }
 ];
 G.MILL_COLORS = ['#9aa5b1', '#4ade80', '#22c55e', '#38bdf8', '#3b82f6', '#a78bfa', '#c084fc', '#f472b6', '#fb7185', '#f59e0b', '#fbbf24', '#2ef2d6', '#fff3b0'];
 
@@ -154,9 +154,14 @@ G.BOSSES = [
   { n: '에일리언 사자',   t: 'cat',   c: '#5adf6a', c2: '#3a1a6a', e: '#ff4af0', mane: true, alien: true },
   { n: '북극곰',          t: 'bear',  c: '#f6fbff', c2: '#2a2a32', e: '#4ad8ff' }
 ];
-G.bossSpeed = z => 12 + z * 6 + z * z * 0.2;
+// 지역별 권장 속도(스탯)
+G.REC = [100, 1e4, 5e4, 1e5, 2.5e5, 7.5e5, 5e6, 2e7, 2.5e8, 7e8, 2.5e9, 7e9, 2e10, 5e10, 2.5e11, 3e11];
+// 속도 스탯 → 실제 이동 속도(m/s): 로그 곡선이라 스탯이 커져도 천천히 빨라짐 (10→12, 1만→36, 3000억→96)
+G.moveFor = stat => 12 + 8 * Math.log10(Math.max(stat, 10) / 10);
+// 보스 속도: 권장 속도에서 평균적인 알(×0.85)을 들고도 보스보다 15% 빠르게
+G.bossSpeed = z => G.moveFor(G.REC[z]) * 0.85 / 1.15;
 // 권장 속도: 평균적인 알을 들고도 보스보다 25% 빠른 속도 스탯
-G.recSpeed = z => { const need = G.bossSpeed(z) * 1.25 / 0.85; const v = Math.pow(Math.max(0, need - 10) / 2.4, 2); const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1)); return Math.max(10, Math.ceil(v / p) * p); };
+G.recSpeed = z => G.REC[z];
 
 // ---- 밤 주기: 5분마다 10초 밤. 모든 기기가 같은 시각 기준으로 맞춰짐
 G.NIGHT = { cycle: 300000, len: 10000, boost: 30 };

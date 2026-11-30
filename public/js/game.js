@@ -59,7 +59,7 @@
   G.eqCount = eqCount;
   G.totalIncome = totalIncome;
   function moveSpeed() {
-    let v = Math.min(10 + Math.sqrt(S.speed) * 2.4, 220);
+    let v = G.moveFor(S.speed);
     if (S.trail >= 0) v *= 1 + G.TRAILS[S.trail].b;
     if (P.carry) v *= G.RAR[P.carry.item.r].pen;
     return v;
