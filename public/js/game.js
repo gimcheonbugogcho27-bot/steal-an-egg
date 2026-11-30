@@ -38,7 +38,7 @@
       if (!this.ok || !S) return;
       try {
         await fetch(G.SUPA.url + '/rest/v1/egg_players', { method: 'POST', headers: { ...this.h(), Prefer: 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify({ id: S.id, nickname: S.name.slice(0, 16), money: S.money, income: totalIncome(), speed: S.speed, discovered: Object.keys(S.found).length, data: S, updated_at: new Date().toISOString() }) });
+          body: JSON.stringify({ id: S.id, nickname: S.name.slice(0, 16), room: G.room, money: S.money, income: totalIncome(), speed: S.speed, discovered: Object.keys(S.found).length, data: S, updated_at: new Date().toISOString() }) });
         G.cloudState = '연결됨';
       } catch (e) { G.cloudState = '오프라인'; }
     },
@@ -48,7 +48,7 @@
     },
     async top() {
       if (!this.ok) return [];
-      try { const r = await fetch(G.SUPA.url + '/rest/v1/egg_players?select=nickname,income,money,discovered&order=income.desc&limit=20', { headers: this.h() }); const j = await r.json(); return Array.isArray(j) ? j : []; } catch (e) { return []; }
+      try { const r = await fetch(G.SUPA.url + '/rest/v1/egg_players?select=nickname,income,money,discovered&order=income.desc&limit=20&room=eq.' + encodeURIComponent(G.room), { headers: this.h() }); const j = await r.json(); return Array.isArray(j) ? j : []; } catch (e) { return []; }
     }
   };
 
@@ -75,6 +75,7 @@
     if (nick) S.name = nick.slice(0, 16);
     const cloud = await Promise.race([G.cloud.load(S.id), new Promise(r => setTimeout(() => r(null), 2500))]);
     if (cloud && cloud.lastT > S.lastT) { S = fix(cloud); if (nick) S.name = nick.slice(0, 16); }
+    S.room = G.room;
     initRender();
     W.init(scene);
     G.Boss.init(scene);
@@ -91,6 +92,7 @@
     P.x = 0; P.z = -40; P.yaw = 0;
     initInput();
     G.ui.init();
+    if (G.Tut) G.Tut.init();
     if (G.MP) G.MP.init();
     let last = performance.now();
     const loop = (now) => {
@@ -395,6 +397,7 @@
     }
     G.Boss.update(dt, t, P);
     nightTick(dt, now);
+    if (G.Tut) G.Tut.update(dt, t);
     if (G.MP) G.MP.update(dt, t, mode0());
     // 아바타
     avatar.position.set(P.x, P.y, P.z);
@@ -458,7 +461,7 @@
   async function dbClaim(k, ped, gen) {
     const c = G.MP && G.MP.ok && G.MP.client; if (!c) return true;
     try {
-      const { error } = await c.from('egg_claims').insert({ k: String(k).slice(0, 64), cid: curCycle, ped, gen, by: G.MP.sid, ms: Date.now() });
+      const { error } = await c.from('egg_claims').insert({ k: (G.room ? G.room + '|' : '') + String(k).slice(0, 48), cid: curCycle, ped, gen, by: G.MP.sid, ms: Date.now() });
       if (!error) return true;
       return !(error.code === '23505' || /duplicate/i.test(error.message || ''));
     } catch (e) { return true; }

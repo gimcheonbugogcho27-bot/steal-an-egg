@@ -13,7 +13,7 @@
     if (!window.supabase || !G.SUPA || !G.SUPA.url) { G.ui.net('혼자 하기'); return; }
     try {
       const client = window.supabase.createClient(G.SUPA.url, G.SUPA.key, { realtime: { params: { eventsPerSecond: 30 } } });
-      const ch = client.channel('steal-egg-world', { config: { presence: { key: sid }, broadcast: { self: false } } });
+      const ch = client.channel('steal-egg-world' + (G.room ? ':' + G.room : ''), { config: { presence: { key: sid }, broadcast: { self: false } } });
       MP.ch = ch; MP.client = client;
       ch.on('broadcast', { event: 'p' }, ({ payload }) => onPos(payload));
       ch.on('broadcast', { event: 'base' }, ({ payload }) => onBase(payload));

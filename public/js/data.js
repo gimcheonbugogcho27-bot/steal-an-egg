@@ -216,3 +216,7 @@ G.EMOTES = [
     happy: t => { const q = S(t * 10), j = A(S(t * 5)); return { aL: -0.8 + q * 0.8, aR: -0.8 - q * 0.8, aLz: 0.4, aRz: -0.4, bob: j * 0.4, lL: -j * 0.3, lR: -j * 0.3, ty: S(t * 5) * 0.3, hz: S(t * 5) * 0.2 }; }
   };
 }
+
+// 반 코드: 같은 코드끼리만 같은 세상·같은 랭킹
+G.cleanRoom = r => String(r || '').replace(/[^0-9A-Za-z가-힣_-]/g, '').slice(0, 12);
+G.room = G.cleanRoom(G.ls.get('egg_room') || '');

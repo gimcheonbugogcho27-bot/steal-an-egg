@@ -259,3 +259,20 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 
 .chatgrid.emo button.hot { background: linear-gradient(#ff9ad5, #c026d3); color: #fff; text-shadow: 0 1px 0 #000; position: relative; }
 .chatgrid.emo button i { position: absolute; top: -8px; right: -4px; font-style: normal; font-size: 11px; background: #ff3a5a; color: #fff; border: 2px solid #000; border-radius: 8px; padding: 0 5px; }
+
+/* 반 코드 */
+#roomIn0 { font: inherit; font-size: 17px; width: 100%; max-width: 300px; padding: 10px 16px; border-radius: 14px; border: 3px solid #000; background: #e8f6ff; color: #111; text-align: center; margin: 0 0 4px; user-select: text; -webkit-user-select: text; }
+.roomhint { display: block; color: #9fb0e0; font-size: 13px; margin-bottom: 6px; }
+/* 튜토리얼 */
+#tut { position: fixed; top: 118px; left: 50%; transform: translateX(-50%); z-index: 13; width: min(460px, 92vw); background: linear-gradient(#2a3a8a, #1a2460); border: 4px solid #ffd84a; border-radius: 18px; padding: 10px 14px 10px; box-shadow: 0 0 24px rgba(255, 216, 74, .45), 0 6px 0 rgba(0,0,0,.4); text-align: center; animation: tutIn .35s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes tutIn { from { transform: translate(-50%, -16px) scale(.9); opacity: 0; } }
+#tut .tn { font-size: 13px; color: #ffd84a; } #tut .tt { font-size: 20px; line-height: 1.25; margin: 2px 0; } #tut .ts { font-size: 14px; color: #c8d4ff; }
+#tut button { position: absolute; top: 6px; right: 8px; background: rgba(255,255,255,.12); border: 2px solid rgba(0,0,0,.4); border-radius: 10px; font-size: 12px; padding: 3px 8px; min-height: 30px; }
+#tutEdge { position: fixed; left: 0; top: 0; z-index: 12; width: 56px; height: 56px; pointer-events: none; background: #ffd84a; border: 4px solid #000; border-radius: 50%; -webkit-mask: none; }
+#tutEdge::after { content: ''; position: absolute; left: 16px; top: 12px; border-left: 22px solid #000; border-top: 12px solid transparent; border-bottom: 12px solid transparent; }
+.tut-hl { position: relative; z-index: 15; animation: tutHl .8s ease-in-out infinite !important; box-shadow: 0 0 0 4px #ffd84a, 0 0 26px #ffd84a !important; }
+@keyframes tutHl { 50% { box-shadow: 0 0 0 8px #ffd84a, 0 0 40px #ffd84a; } }
+@media (max-width: 700px) { #tut { top: 128px; } #tut .tt { font-size: 17px; } }
+#tut { top: 104px; left: max(12px, env(safe-area-inset-left)); transform: none; width: min(340px, 64vw); text-align: left; padding-right: 70px; }
+@keyframes tutIn { from { transform: translateY(-12px) scale(.95); opacity: 0; } }
+@media (max-width: 700px) { #tut { top: 120px; width: min(300px, 70vw); } }

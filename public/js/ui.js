@@ -107,7 +107,7 @@
     $('#btnPet').querySelector('small').textContent = `${G.eqCount()}/${G.EQUIP_MAX} 장착`;
     $('#btnPen').querySelector('small').textContent = `${S.pets.length}/${S.penCap}`;
     $('#btnPen').querySelector('em').textContent = `+4 $${G.fmt(G.penCost())}`;
-    $('#online').textContent = G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…');
+    $('#online').textContent = (G.room ? G.room + '반 · ' : '') + (G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…'));
     const B = G.Boss.active, bb = $('#bossBar');
     if (B && (B.state === 'chase' || B.state === 'roar')) {
       const d = Math.hypot(P.x - B.x, P.z - B.zz);
@@ -301,6 +301,7 @@
   };
   // 펫 버튼: 장착 · 최고 펫 장착 · 특성
   UI.openPets = () => {
+    if (G.Tut) G.Tut.petOpened = true;
     open('펫', '', 'petpanel');
     let sel = '';
     const render = () => {
@@ -390,7 +391,7 @@
 
   // 랭킹
   UI.openRank = async () => {
-    open('랭킹', '<p class="hint">불러오는 중…</p>', 'rank');
+    open(G.room ? `랭킹 · ${esc(G.room)}반` : '랭킹 · 전체', '<p class="hint">불러오는 중…</p>', 'rank');
     G.cloud.save();
     const rows = await G.cloud.top();
     if (!$('#modal').classList.contains('rank')) return;
@@ -407,6 +408,8 @@
       <label class="f">닉네임<input id="nick" maxlength="16" value="${esc(S.name)}"></label>
       <div class="f">그래픽 <div class="seg">${['low', 'mid', 'high'].map(q => `<button data-q="${q}" class="${G.quality === q ? 'on' : ''}">${{ low: '낮음', mid: '보통', high: '높음' }[q]}</button>`).join('')}</div></div>
       <div class="f">소리 <div class="seg"><button id="snd" class="${muted ? '' : 'on'}">${muted ? '꺼짐' : '켜짐'}</button></div></div>
+      <label class="f">반 코드 (같은 코드끼리만 만나요)<input id="roomIn" maxlength="12" placeholder="예: 4-4" value="${esc(G.room)}"></label><button class="ghost" id="roomSet">반 바꾸기 (다시 시작돼요)</button>
+      <button class="ghost" id="tutAgain">튜토리얼 다시 보기</button>
       <div class="f">이어하기 코드 <code>${esc(S.id)}</code><small>다른 기기에서 이 코드를 넣으면 이어서 할 수 있어요</small></div>
       <label class="f">코드로 불러오기<input id="code" placeholder="코드 붙여넣기"></label><button class="ghost" id="loadCode">불러오기</button>
       <p class="hint">조작: WASD/방향키 이동 · 스페이스 점프 · E 행동 · 마우스 드래그 시점 · 휠 확대<br>태블릿: 왼쪽 화면 드래그 이동 · 오른쪽 드래그 시점 · 두 손가락 확대</p>
@@ -415,6 +418,8 @@
     body().querySelectorAll('[data-q]').forEach(b => b.onclick = () => { G.ls.set('egg_q', b.dataset.q); G.saveNow(); location.reload(); });
     $('#snd').onclick = () => { muted = !muted; G.ls.set('egg_mute', muted ? '1' : '0'); UI.openSettings(); };
     $('#loadCode').onclick = async () => { const ok = await G.importCode($('#code').value); if (!ok) UI.toast('코드를 찾을 수 없어요', '#ff5a6a'); };
+    $('#roomSet').onclick = () => { G.ls.set('egg_room', G.cleanRoom($('#roomIn').value)); G.saveNow(); location.reload(); };
+    $('#tutAgain').onclick = () => { G.Tut.restart(); UI.close(); };
     let armed = false;
     $('#reset').onclick = e => { if (!armed) { armed = true; e.target.textContent = '정말요? 한 번 더 누르면 초기화'; return; } G.resetSave(); };
   };
