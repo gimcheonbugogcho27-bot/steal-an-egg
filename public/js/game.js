@@ -6,7 +6,7 @@
   const keys = {};
   const input = { x: 0, y: 0, jump: false };
   const cam = { yaw: Math.PI, pitch: 0.42, dist: 15, tx: 0, ty: 0, tz: 0 };
-  const P = G.P = { x: 0, y: 0, z: -48, vy: 0, yaw: 0, ground: true, carry: null, steal: null, hitT: 0, mill: -1, moving: false, zone: -1, ctx: null, inv: 0 };
+  const P = G.P = { x: 0, y: 0, z: -40, vy: 0, yaw: 0, ground: true, carry: null, steal: null, hitT: 0, mill: -1, moving: false, zone: -1, ctx: null, inv: 0 };
   let S; G.S = () => S;
   let bots = []; G.bots = () => bots;
   let t = 0, lastSave = 0, lastCloud = 0, lastLabel = 0, lastHatch = 0, lastBoard = -100;
@@ -78,7 +78,7 @@
     // 오프라인 수익
     const off = Math.min((Date.now() - S.lastT) / 1000, 7200);
     if (off > 30 && totalIncome() > 0) { const g = totalIncome() * off * 0.5; S.money += g; G.ui.popup('오프라인 수익', `${Math.floor(off / 60)}분 동안 기지가 $${G.fmt(g)}를 벌었어요!`, '#7dffb0'); }
-    P.x = 0; P.z = -48; P.yaw = 0;
+    P.x = 0; P.z = -40; P.yaw = 0;
     initInput();
     G.ui.init();
     let last = performance.now();

@@ -75,14 +75,14 @@
       tree(b, x, z, rr(1, 1.8), ['#4f9a36', '#5fb043', '#3f8a2e'][i % 3]);
     }
     // 분수
-    b.put('cyl', M.mat('#cfc8b8', { r: 0.6 }), 0, 0.4, -58, 7, 0.8, 7);
-    b.put('cyl', M.mat('#5ec8ff', { r: 0.1, m: 0.2, e: '#1a6aa0', ei: 0.3 }), 0, 0.82, -58, 6.2, 0.05, 6.2);
-    b.put('cyl', M.mat('#cfc8b8'), 0, 1.6, -58, 1, 2.4, 1);
-    b.put('cyl', M.mat('#cfc8b8'), 0, 2.9, -58, 3, 0.3, 3);
+    b.put('cyl', M.mat('#cfc8b8', { r: 0.6 }), 0, 0.4, -66, 7, 0.8, 7);
+    b.put('cyl', M.mat('#5ec8ff', { r: 0.1, m: 0.2, e: '#1a6aa0', ei: 0.3 }), 0, 0.82, -66, 6.2, 0.05, 6.2);
+    b.put('cyl', M.mat('#cfc8b8'), 0, 1.6, -66, 1, 2.4, 1);
+    b.put('cyl', M.mat('#cfc8b8'), 0, 2.9, -66, 3, 0.3, 3);
     b.build(scene);
-    W.circles.push({ x: 0, z: -58, r: 3.8 });
+    W.circles.push({ x: 0, z: -66, r: 3.8 });
     W.fountainWater = new T.Mesh(M.geo.sph, M.mat('#a9e6ff', { r: 0.1, op: 0.55, e: '#5ec8ff', ei: 0.4 }));
-    W.fountainWater.position.set(0, 3.6, -58); W.fountainWater.scale.set(1.2, 1.6, 1.2); scene.add(W.fountainWater);
+    W.fountainWater.position.set(0, 3.6, -66); W.fountainWater.scale.set(1.2, 1.6, 1.2); scene.add(W.fountainWater);
     // 입구 아치
     const arch = new T.Group();
     for (const x of [-14.5, 14.5]) { const p = new T.Mesh(M.geo.box, M.mat('#ffcf3a', { r: 0.4 })); p.scale.set(1.6, 10, 1.6); p.position.set(x, 5, 0); p.castShadow = true; arch.add(p); }
