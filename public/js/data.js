@@ -175,3 +175,4 @@ G.specialEggs = (cid, pedsPerZone) => {
   return out;
 };
 G.eggName = (z, r) => G.petName(z, r) + ' 알';
+G.EQUIP_MAX = 8;

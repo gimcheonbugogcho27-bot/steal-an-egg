@@ -67,10 +67,12 @@
   // ---------- 기본 HUD ----------
   UI.init = () => {
     S = G.S();
-    $('#hud').classList.remove('hide'); $('#ctrl').classList.remove('hide'); $('#side').classList.remove('hide');
+    $('#hud').classList.remove('hide'); $('#ctrl').classList.remove('hide'); $('#side').classList.remove('hide'); $('#rside').classList.remove('hide');
     $('#btnShop').onclick = () => UI.openShop('trait');
     $('#btnIndex').onclick = () => UI.openIndex(Math.max(0, G.P.zone));
-    $('#btnBase').onclick = () => UI.openBase();
+    $('#btnEgg').onclick = () => UI.openEggs();
+    $('#btnPet').onclick = () => UI.openPets();
+    $('#btnPen').onclick = () => { if (G.expandPen()) { UI.toast('펫 우리가 넓어졌어요! +4칸', '#7dffb0'); } else UI.toast(`우리 넓히기에 $${G.fmt(G.penCost())}이 필요해요`, '#ff5a6a'); };
     $('#btnRank').onclick = () => UI.openRank();
     $('#btnSet').onclick = () => UI.openSettings();
     const press = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -96,6 +98,10 @@
     { const n = Date.now(), ph = n % G.NIGHT.cycle, el = $('#night');
       if (ph < G.NIGHT.len) { el.className = 'on'; el.textContent = `밤 · 부화 30배 ${Math.ceil((G.NIGHT.len - ph) / 1000)}초`; }
       else { const left = Math.ceil((G.NIGHT.cycle - ph) / 1000); el.className = ''; el.textContent = `밤까지 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; } }
+    $('#btnEgg').querySelector('small').textContent = `${S.slots.filter(Boolean).length}/${G.SLOTS}`;
+    $('#btnPet').querySelector('small').textContent = `${G.eqCount()}/${G.EQUIP_MAX} 장착`;
+    $('#btnPen').querySelector('small').textContent = `${S.pets.length}/${S.penCap}`;
+    $('#btnPen').querySelector('em').textContent = `+4 $${G.fmt(G.penCost())}`;
     $('#online').textContent = G.MP && G.MP.ok ? `접속 ${G.MP.online}명` : (UI.netState || '연결 중…');
     const B = G.Boss.active, bb = $('#bossBar');
     if (B && (B.state === 'chase' || B.state === 'roar')) {
@@ -121,7 +127,7 @@
     S = G.S(); const el = $('#bag'); if (!el) return;
     const bag = S.bag || [];
     el.classList.toggle('empty', !bag.length);
-    el.innerHTML = `<div class="bh">가방 ${bag.length}<small>로비에서 눌러 기지에 놓기</small></div><div class="bi">${bag.length ? bag.map((it, i) => {
+    el.innerHTML = `<div class="bh">가방 ${bag.length}<small>로비에서 눌러 부화 둥지에 놓기</small></div><div class="bi">${bag.length ? bag.map((it, i) => {
       const R = G.RAR[it.r];
       const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<i class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></i>`;
       return `<button data-i="${i}" style="--c:${R.c}">${pic}<span>${R.n}</span></button>`;
@@ -235,50 +241,76 @@
   const itemRow = (it, k, extra) => {
     const R = G.RAR[it.r], now = Date.now();
     const pp = it.p || 0, boost = G.isNight(now) ? G.NIGHT.boost : 1;
-    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / R.hatch * 100)}%"></div><span>${it.t ? `부화 ${Math.max(0, Math.ceil((R.hatch - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : '기지에 놓으면 부화 시작'}</span></div>`;
+    const prog = it.h ? '' : `<div class="bar"><div style="width:${Math.min(100, pp / R.hatch * 100)}%"></div><span>${it.ready ? '펫 우리가 가득 — 우리를 넓히면 부화' : it.t ? `부화 ${Math.max(0, Math.ceil((R.hatch - pp) / boost))}초${boost > 1 ? ' (밤 30배!)' : ''}` : '부화 둥지에 놓으면 부화 시작'}</span></div>`;
     const pic = it.h ? `<img src="${petThumb(it.z, it.r)}" alt="">` : `<div class="eggpic" style="--a:${G.ZONES[it.z].ac};--c:${R.c}"></div>`;
     return `<div class="row" style="--c:${R.c}"><div class="pic">${pic}</div><div class="info"><b>${esc(G.itemName(it))}</b><small style="color:${R.c}">${R.n} · ${esc(G.ZONES[it.z].n)} · ${G.sizeText(it.sz)} · ${G.incomeText(it)}</small><div>${(it.tr || []).map(traitChip).join('')}</div>${prog}</div>${extra || ''}</div>`;
   };
-  UI.openBase = () => {
-    open('기지 관리', '', 'base');
-    let sel = -1;
+  // 알 버튼: 부화 중인 알
+  UI.openEggs = () => {
+    open('알 · 부화 중', '', 'eggs');
     const render = () => {
       S = G.S();
-      let h = `${money()}<p class="hint">알·펫을 눌러 특성을 발라 보세요. 특성은 상점에서 사요.</p>`;
-      S.slots.forEach((it, k) => { h += it ? `<div class="sel ${sel === k ? 'on' : ''}" data-k="${k}">${itemRow(it, k, `<button class="buy tobag" data-k="${k}">가방으로</button>`)}</div>` : `<div class="row empty">빈 자리 ${k + 1}</div>`; });
-      if ((S.bag || []).length) h += `<button class="ghost" id="placeAll">가방의 알 ${S.bag.length}개 기지에 놓기</button>`;
-      if (sel >= 0 && S.slots[sel]) {
-        h += `<div class="traitpick"><h4>${esc(G.itemName(S.slots[sel]))}에 바를 특성</h4><div class="grid">`;
+      const n = S.slots.filter(Boolean).length;
+      let h = `<p class="hint">기지의 부화 둥지 <b>${n} / ${G.SLOTS}</b> · 밤에는 부화가 30배 빨라요. 부화 전 알은 돈을 벌지 않아요.</p>`;
+      if (!n) h += '<div class="row empty">부화 중인 알이 없어요</div>';
+      S.slots.forEach((it, k) => { if (it) h += itemRow(it, k, `<button class="buy ghostbtn tobag" data-k="${k}">가방으로</button>`); });
+      if (S.bag.length) { h += `<h4 class="sub">가방에 있는 알 ${S.bag.length}개</h4>`; S.bag.forEach((it, i) => { h += itemRow(it, i, `<button class="buy place" data-i="${i}">둥지에 놓기</button>`); }); h += `<button class="ghost" id="placeAll">가방의 알 모두 놓기</button>`; }
+      body().innerHTML = h;
+      body().querySelectorAll('.tobag').forEach(b => b.onclick = () => { G.slotToBag(+b.dataset.k); render(); });
+      body().querySelectorAll('.place').forEach(b => b.onclick = () => { G.placeFromBag(+b.dataset.i); render(); });
+      const pa = body().querySelector('#placeAll'); if (pa) pa.onclick = () => { while (S.bag.length && G.placeFromBag(0)); render(); };
+    };
+    render();
+    UI.liveRefresh = (() => { let last = 0; return () => { if (!$('#modal').classList.contains('eggs')) return; const n = performance.now(); if (n - last > 1000) { last = n; const y = body().scrollTop; render(); body().scrollTop = y; } }; })();
+  };
+  // 펫 버튼: 장착 · 최고 펫 장착 · 특성
+  UI.openPets = () => {
+    open('펫', '', 'pets');
+    let sel = '';
+    const render = () => {
+      S = G.S();
+      const eq = G.eqCount(), pets = [...S.pets].sort((a, b) => (b.eq - a.eq) || G.fullIncome(b) - G.fullIncome(a));
+      let h = `<div class="petTop"><div><b>장착 ${eq} / ${G.EQUIP_MAX}</b><small>장착한 펫만 돈을 벌고 기지에서 돌아다녀요</small></div><button class="big best" id="best">최고 펫 장착</button></div>`;
+      h += `<div class="penRow"><span>펫 우리 <b>${S.pets.length} / ${S.penCap}</b></span><button class="buy" id="pen" ${S.money < G.penCost() ? 'disabled' : ''}>우리 +4칸 $${G.fmt(G.penCost())}</button></div>`;
+      if (!pets.length) h += '<div class="row empty">아직 펫이 없어요. 알을 부화시키세요!</div>';
+      pets.forEach(p => { h += `<div class="sel ${sel === p.id ? 'on' : ''}" data-id="${p.id}">${itemRow(p, 0, `<button class="buy eqbtn ${p.eq ? 'on' : ''}" data-id="${p.id}">${p.eq ? '장착 해제' : '장착'}</button>`)}</div>`; });
+      const sp = S.pets.find(p => p.id === sel);
+      if (sp) {
+        h += `<div class="traitpick"><h4>${esc(G.itemName(sp))}에 바를 특성</h4><div class="grid">`;
         G.TRAITS.forEach((T, i) => { h += `<button class="tp" data-i="${i}" ${S.inv[i] <= 0 ? 'disabled' : ''}>${traitChip(i)}<small>보유 ${S.inv[i]}</small></button>`; });
         h += `</div><button class="ghost" id="goShop">특성 사러 가기</button></div>`;
       }
       body().innerHTML = h;
-      body().querySelectorAll('.sel').forEach(d => d.onclick = () => { sel = +d.dataset.k; render(); body().querySelector('.traitpick')?.scrollIntoView({ block: 'nearest' }); });
-      body().querySelectorAll('.tobag').forEach(b => b.onclick = e => { e.stopPropagation(); G.slotToBag(+b.dataset.k); sel = -1; render(); });
-      const pa = body().querySelector('#placeAll'); if (pa) pa.onclick = () => { while (S.bag.length && G.placeFromBag(0)); render(); };
+      $('#best').onclick = () => { G.equipBest(); UI.toast('가장 많이 버는 펫으로 장착했어요!', '#7dffb0'); render(); };
+      $('#pen').onclick = () => { if (G.expandPen()) UI.toast('펫 우리가 넓어졌어요!', '#7dffb0'); else UI.toast('돈이 부족해요', '#ff5a6a'); render(); };
+      body().querySelectorAll('.sel').forEach(d => d.onclick = () => { sel = d.dataset.id; render(); body().querySelector('.traitpick')?.scrollIntoView({ block: 'nearest' }); });
+      body().querySelectorAll('.eqbtn').forEach(b => b.onclick = e => { e.stopPropagation(); const p = S.pets.find(q => q.id === b.dataset.id); const err = G.equipPet(b.dataset.id, !p.eq); if (err) UI.toast(err, '#ffb020'); render(); });
       body().querySelectorAll('.tp').forEach(b => b.onclick = () => { const e = G.applyTrait(sel, +b.dataset.i); UI.toast(e || '특성을 발랐어요!', e ? '#ffb020' : '#7dffb0'); render(); });
       const gs = body().querySelector('#goShop'); if (gs) gs.onclick = () => UI.openShop('trait');
     };
     render();
   };
+  UI.openBase = UI.openPets;
 
   // 판매
   UI.openSell = () => {
     open('판매소', '', 'sell');
     const render = () => {
       S = G.S();
-      let h = `${money()}<p class="hint">판매하면 기지 자리가 비어요. 펫은 알보다 2배 비싸요.</p>`;
-      const any = S.slots.some(Boolean) || S.bag.length > 0;
+      let h = `${money()}<p class="hint">펫은 알보다 2배 비싸요. 크기가 클수록 비싸요.</p>`;
+      const any = S.slots.some(Boolean) || S.bag.length > 0 || S.pets.length > 0;
       if (!any) h += '<div class="row empty">팔 것이 없어요. 알을 훔쳐 오세요!</div>';
       if (S.bag.length) h += '<h4 class="sub">가방</h4>';
       S.bag.forEach((it, i) => { h += itemRow(it, i, `<button class="buy" data-g="${i}">$${G.fmt(G.sellOf(it))}</button>`); });
-      if (S.slots.some(Boolean)) h += '<h4 class="sub">기지</h4>';
+      if (S.slots.some(Boolean)) h += '<h4 class="sub">부화 중인 알</h4>';
       S.slots.forEach((it, k) => { if (it) h += itemRow(it, k, `<button class="buy" data-k="${k}">$${G.fmt(G.sellOf(it))}</button>`); });
-      if (any) h += `<button class="ghost" id="sellLow">일반·드문 전부 판매</button>`;
+      if (S.pets.length) h += '<h4 class="sub">펫</h4>';
+      S.pets.forEach(p => { h += itemRow(p, 0, `<button class="buy" data-p="${p.id}">$${G.fmt(G.sellOf(p))}</button>`); });
+      if (any) h += `<button class="ghost" id="sellLow">일반·드문 전부 판매 (장착 펫 제외)</button>`;
       body().innerHTML = h;
-      body().querySelectorAll('.buy').forEach(b => b.onclick = () => { const v = b.dataset.g !== undefined ? G.sellBag(+b.dataset.g) : G.sellSlot(+b.dataset.k); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); });
+      body().querySelectorAll('.buy').forEach(b => b.onclick = () => { const v = b.dataset.g !== undefined ? G.sellBag(+b.dataset.g) : b.dataset.p ? G.sellPet(b.dataset.p) : G.sellSlot(+b.dataset.k); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); });
       const sl = body().querySelector('#sellLow');
-      if (sl) sl.onclick = () => { let v = 0; S.slots.forEach((it, k) => { if (it && it.r <= 1) v += G.sellSlot(k); }); for (let i = S.bag.length - 1; i >= 0; i--) if (S.bag[i].r <= 1) v += G.sellBag(i); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); };
+      if (sl) sl.onclick = () => { let v = 0; S.slots.forEach((it, k) => { if (it && it.r <= 1) v += G.sellSlot(k); }); for (let i = S.bag.length - 1; i >= 0; i--) if (S.bag[i].r <= 1) v += G.sellBag(i); S.pets.filter(p => p.r <= 1 && !p.eq).forEach(p => v += G.sellPet(p.id)); UI.toast(`$${G.fmt(v)} 획득!`, '#ffd84a'); render(); };
     };
     render();
   };
@@ -297,8 +329,10 @@
       const row = (it, ref) => { const ok = it.r < 7 && (r0 < 0 || it.r === r0); return `<div class="sel ${pick.includes(ref) ? 'on' : ''} ${ok ? '' : 'dim'}" data-r="${ref}">${itemRow(it, 0)}</div>`; };
       if (S.bag.length) h += '<h4 class="sub">가방</h4>';
       S.bag.forEach((it, i) => { h += row(it, 'g' + i); });
-      if (S.slots.some(Boolean)) h += '<h4 class="sub">기지</h4>';
+      if (S.slots.some(Boolean)) h += '<h4 class="sub">부화 중인 알</h4>';
       S.slots.forEach((it, k) => { if (it) h += row(it, 'b' + k); });
+      if (S.pets.length) h += '<h4 class="sub">펫</h4>';
+      S.pets.forEach(p => { h += row(p, 'p' + p.id); });
       body().innerHTML = h;
       body().querySelectorAll('.sel').forEach(d => d.onclick = () => {
         if (busy) return;

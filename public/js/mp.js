@@ -45,13 +45,13 @@
     });
     W.bases.forEach((b, i) => {
       if (i === G.myBaseIdx) return;
-      if (!taken.has(i)) { W.setBaseOwner(b, '', false); G.refreshBase(b, []); }
+      if (!taken.has(i)) { W.setBaseOwner(b, '', false); G.refreshBase(b, [], []); }
     });
     if (oldIdx !== G.myBaseIdx) {
-      G.refreshBase(W.bases[oldIdx], []); W.setBaseOwner(W.bases[oldIdx], '', false);
+      G.refreshBase(W.bases[oldIdx], [], []); W.setBaseOwner(W.bases[oldIdx], '', false);
     }
     G.refreshMyBase(); W.setBaseOwner(G.myBase(), G.S().name, true);
-    for (const o of MP.others.values()) if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) { const b = W.bases[o.baseIdx]; W.setBaseOwner(b, o.name, false); G.refreshBase(b, o.slots || []); }
+    for (const o of MP.others.values()) if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) { const b = W.bases[o.baseIdx]; W.setBaseOwner(b, o.name, false); G.refreshBase(b, o.slots || [], o.pets || []); }
     MP.sendBase();
   }
 
@@ -61,7 +61,7 @@
       const c = hashColor(k), hex = '#' + c.getHexString();
       const av = M.makeAvatar(hex, M.shade(hex, -0.45), '#2a1a10', Math.random() < 0.5 ? 0 : 1);
       G.scene.add(av);
-      o = { sid: k, name: name || '플레이어', av, x: 0, y: 0, z: -40, tx: 0, ty: 0, tz: -40, yaw: 0, mode: 'idle', carryKey: '', carryObj: null, tag: null, slots: [], seen: performance.now() };
+      o = { sid: k, name: name || '플레이어', av, x: 0, y: 0, z: -40, tx: 0, ty: 0, tz: -40, yaw: 0, mode: 'idle', carryKey: '', carryObj: null, tag: null, slots: [], pets: [], seen: performance.now() };
       av.position.set(0, 0, -40);
       MP.others.set(k, o);
       setTag(o);
@@ -77,7 +77,7 @@
   function removeOther(k) {
     const o = MP.others.get(k); if (!o) return;
     G.scene.remove(o.av); MP.others.delete(k);
-    if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) { G.refreshBase(W.bases[o.baseIdx], []); W.setBaseOwner(W.bases[o.baseIdx], '', false); }
+    if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) { G.refreshBase(W.bases[o.baseIdx], [], []); W.setBaseOwner(W.bases[o.baseIdx], '', false); }
     G.ui.toast(`${o.name} 님이 나갔어요`, '#9aa3c0');
   }
 
@@ -95,8 +95,10 @@
   function onBase(p) {
     if (!p || p.s === sid || !Array.isArray(p.slots)) return;
     const o = getOther(p.s, p.n);
-    o.slots = p.slots.slice(0, G.SLOTS).map((a, i) => a && G.ZONES[a[0]] && G.RAR[a[1]] ? { id: p.s + i + a.join('-'), z: a[0] | 0, r: a[1] | 0, h: !!a[2], tr: (a[3] || []).filter(t => G.TRAITS[t]).slice(0, 3), sz: Math.max(0.5, Math.min(3, +a[4] || 1)), t: Date.now() } : null);
-    if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) G.refreshBase(W.bases[o.baseIdx], o.slots);
+    const parse = (a, i, h) => a && G.ZONES[a[0]] && G.RAR[a[1]] ? { id: p.s + (h ? 'p' : 'e') + i + '-' + a.slice(0, 2).join('-'), z: a[0] | 0, r: a[1] | 0, h, tr: (Array.isArray(a[3]) ? a[3] : []).filter(t => G.TRAITS[t]).slice(0, 3), sz: Math.max(0.5, Math.min(3, +a[4] || 1)), t: Date.now(), p: 0 } : null;
+    o.slots = p.slots.slice(0, G.SLOTS).map((a, i) => parse(a, i, false));
+    o.pets = (Array.isArray(p.pets) ? p.pets : []).slice(0, G.EQUIP_MAX).map((a, i) => parse(a, i, true)).filter(Boolean);
+    if (o.baseIdx !== undefined && o.baseIdx !== G.myBaseIdx) G.refreshBase(W.bases[o.baseIdx], o.slots, o.pets);
   }
   function onFx(p) {
     if (!p || p.s === sid) return;
@@ -107,7 +109,7 @@
   MP.sendBase = () => {
     if (!MP.ok) return;
     const S = G.S();
-    MP.ch.send({ type: 'broadcast', event: 'base', payload: { s: sid, n: S.name, slots: S.slots.map(it => it ? [it.z, it.r, it.h ? 1 : 0, it.tr || [], it.sz || 1] : null) } });
+    MP.ch.send({ type: 'broadcast', event: 'base', payload: { s: sid, n: S.name, slots: S.slots.map(it => it ? [it.z, it.r, 0, it.tr || [], it.sz || 1] : null), pets: S.pets.filter(q => q.eq).map(q => [q.z, q.r, 1, q.tr || [], q.sz || 1]) } });
   };
   MP.fx = (payload) => { if (MP.ok) MP.ch.send({ type: 'broadcast', event: 'fx', payload: { s: sid, ...payload } }); };
 

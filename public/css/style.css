@@ -196,3 +196,20 @@ h4.sub { margin: 12px 0 6px; color: var(--gold); }
 #alert { position: fixed; top: 14%; left: 50%; transform: translateX(-50%); z-index: 20; font-size: clamp(22px, 4.6vw, 40px); color: var(--c, #fff); -webkit-text-stroke: 1.5px #000; text-shadow: 0 0 24px var(--c), 0 3px 0 #000; white-space: nowrap; max-width: 96vw; overflow: hidden; text-overflow: ellipsis; opacity: 0; pointer-events: none; }
 #alert.show { animation: alertIn 2.4s ease forwards; }
 @keyframes alertIn { 0% { opacity: 0; transform: translate(-50%, -20px) scale(.8); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); } 20% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 오른쪽 중간: 알 · 펫 · 우리 */
+#rside { position: fixed; right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+#rside .petrow { display: flex; gap: 8px; align-items: center; }
+#rside .sb small { font-size: 12px; line-height: 1; } #rside .sb em { font-style: normal; font-size: 11px; color: #fff6c0; line-height: 1; }
+.sb.egg { background: linear-gradient(#fff3b0, #f59e0b); } .sb.pet { background: linear-gradient(#7dffb0, #16a34a); } .sb.pen { background: linear-gradient(#a5f3fc, #0891b2); width: 70px; min-height: 66px; font-size: 14px; }
+.ic-egg { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C8 2 5 9 5 14a7 7 0 0 0 14 0c0-5-3-12-7-12z'/%3E%3C/svg%3E"); }
+.ic-paw { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='6' cy='9' r='2.4'/%3E%3Ccircle cx='10' cy='5' r='2.4'/%3E%3Ccircle cx='14.5' cy='5' r='2.4'/%3E%3Ccircle cx='18.5' cy='9' r='2.4'/%3E%3Cpath d='M12 11c-3.5 0-6.5 4.5-6.5 7.3 0 2.2 2 2.7 3.5 2.2 1.2-.4 2-.9 3-.9s1.8.5 3 .9c1.5.5 3.5 0 3.5-2.2C18.5 15.5 15.5 11 12 11z'/%3E%3C/svg%3E"); }
+.ic-plus { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z'/%3E%3C/svg%3E"); }
+.petTop { display: flex; align-items: center; gap: 10px; } .petTop > div { flex: 1; display: flex; flex-direction: column; } .petTop small { color: #b8c4ee; font-size: 13px; }
+.petTop .best { width: auto; padding: 0 18px; margin: 0; background: linear-gradient(#7dffb0, #16a34a); font-size: 18px; min-height: 50px; }
+.penRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
+.penRow .buy { width: auto; margin: 0; padding: 0 14px; background: linear-gradient(#a5f3fc, #0891b2); }
+.eqbtn.on { background: linear-gradient(#ffb3c0, #e11d48); }
+.ghostbtn { background: rgba(255,255,255,.12) !important; }
+#btnAct { bottom: 54px; }
+@media (max-width: 700px) { #rside { top: 46%; } .sb.pen { width: 60px; min-height: 58px; } }
